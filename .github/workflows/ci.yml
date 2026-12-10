@@ -21,16 +21,18 @@ jobs:
       - name: Guardrail script (G7, G8, G9)
         run: bash scripts/check_guardrails.sh
 
-      # The backend and frontend do not exist until P0 lands. These two
-      # conditions are temporary and are removed in the P0 foundation PR.
+      # The backend and frontend apps land across the P0 issues. These two
+      # conditions are temporary bootstrap guards (ADR-012) and are removed in
+      # the P0 documentation issue (#8). They test for real entry points, not
+      # for the directories, so once the app exists the steps always run.
       - name: Backend tests
-        if: hashFiles('backend/requirements.txt') != ''
+        if: hashFiles('backend/tests/test_*.py') != ''
         run: |
           pip install -r backend/requirements.txt
           cd backend && pytest -q
 
       - name: Frontend tests and build
-        if: hashFiles('frontend/package.json') != ''
+        if: hashFiles('frontend/index.html') != ''
         run: |
           cd frontend
           npm ci
