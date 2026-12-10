@@ -1,0 +1,61 @@
+"""Login router.
+
+One generic 401 for every failure, so the response cannot be used to discover which
+emails exist. Both outcomes write an audit row; the failure row stores a hash of the
+normalised email and never the password (G6, G9, G11).
+"""
+
+from __future__ import annotations
+
+import hashlib
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.auth import issue_token, verify_password
+from app.db import get_db
+from app.models import User
+from app.schemas import LoginRequest, TokenResponse
+from app.services import audit
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+INVALID_CREDENTIALS = "Invalid email or password."
+
+
+def _email_fingerprint(email: str) -> str:
+    normalised = email.strip().lower().encode("utf-8")
+    return hashlib.sha256(normalised).hexdigest()[:32]
+
+
+@router.post("/login", response_model=TokenResponse)
+def login(
+    body: LoginRequest, request: Request, db: Session = Depends(get_db)
+) -> TokenResponse:
+    email = body.email.strip().lower()
+    user = db.scalar(select(User).where(func.lower(User.email) == email))
+
+    if user is None or not user.is_active or not verify_password(body.password, user.password_hash):
+        audit.record(
+            db,
+            action="auth.login_failed",
+            actor_id=None,
+            entity="user",
+            meta={"email_sha256_32": _email_fingerprint(email)},
+        )
+        db.commit()
+        raise HTTPException(status_code=401, detail=INVALID_CREDENTIALS)
+
+    audit.record(
+        db,
+        action="auth.login",
+        actor_id=user.id,
+        entity="user",
+        entity_id=user.id,
+    )
+    db.commit()
+
+    return TokenResponse(
+        access_token=issue_token(user, settings=request.app.state.settings), user=user
+    )
