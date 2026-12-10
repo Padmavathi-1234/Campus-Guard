@@ -108,3 +108,60 @@ N/A (no screens). `/health` exposes no design surface.
 - `docs_url` is disabled when `APP_ENV=production`; not required by the plan but consistent with "no stack traces outside development". No ADR needed.
 - The error shape `{status, code, message}` is fixed now so the P5 API client can match it.
 - No open question blocks this issue.
+
+## Issue #3 - Vite and Tailwind shell
+
+- Issue: #3 `[P0][frontend] Vite and Tailwind shell`
+- Branch: `feat/3-frontend-shell`
+- Date: 2026-12-10
+
+### Files created or changed
+
+- `frontend/index.html`, `frontend/vite.config.js` (dev proxy `/api` -> `127.0.0.1:8000`, Vitest jsdom config).
+- `frontend/tailwind.config.js`, `frontend/postcss.config.js` (design tokens from DESIGN.md section 4: shout yellow, void, surface, line, muted text, system font stack).
+- `frontend/src/index.css`, `frontend/src/main.jsx`.
+- `frontend/src/App.jsx` with `/login`, `/student`, `/staff`, `/operator` and a `*` redirect to `/login`.
+- `frontend/src/api/client.js` (reads `VITE_API_BASE_URL`, one `request` helper, `ApiError`/`NetworkError` normalised to `{status, code, message}`).
+- Role page shells: `LoginPage`, `StudentHome`, `StaffHome`, `OperatorHome`.
+- `frontend/tests/setup.js`, `frontend/tests/app.test.jsx`.
+- `frontend/package.json`: removed the byte-order mark introduced by the earlier PowerShell write.
+
+### Tests run and results
+
+| Command | Summary line | Exit |
+|---|---|---|
+| `npm test -- --run` (frontend) | `Test Files 1 passed (1)` / `Tests 2 passed (2)` | 0 |
+| `npm run build` (frontend) | `✓ built in 1.87s` (45 modules) | 0 |
+| `npm ci` (frontend) | `added 308 packages in 30s` | 0 |
+| `bash scripts/check_guardrails.sh` | `placeholder: replaced in P0` | 0 |
+
+### Guardrail checklist
+
+| Guardrail | Status | Evidence |
+|---|---|---|
+| G1 | N/A | No incident or alert UI yet. |
+| G2 | N/A | No decision UI yet. |
+| G3 | PASS | No route renders protected data; the shell shows headings only. The client attaches a token only when one is passed. |
+| G4 | N/A | No alert scope code yet. |
+| G5 | N/A | No acknowledgement code yet. |
+| G6 | N/A | No privileged action yet. |
+| G7 | PASS | Notifier channel not reachable from the frontend; no provider library. |
+| G8 | PASS | No AWS SDK, no AWS URL. |
+| G9 | PASS | No secret or key in source; `VITE_API_BASE_URL` is a URL only. |
+| G10 | PASS | Only the DESIGN.md tagline ("Beyond Alerts. Towards Coordinated Safety.") and neutral shell copy; no statistics or safety claims. |
+| G11 | N/A | No incident data yet. |
+| G12 | N/A | No seed yet. |
+| G13 | PASS | No deployment claim; the client defaults to the local `/api` proxy. |
+| G14 | PASS | This report records the work. |
+
+### Design compliance
+
+- Design tokens follow DESIGN.md section 4 (system font stack, shout yellow `#FDE047`, dark surfaces, no remote font, no icon font).
+- The tagline matches DESIGN.md section 6 (Login) exactly.
+- Full screens and states land in P5 against the same tokens.
+
+### Deviations and open questions
+
+- Shell copy is intentionally minimal; it is not the final screen copy (P5 owns that).
+- The `*` route redirects to `/login` so no unknown path renders a blank page.
+- No open question blocks this issue.
