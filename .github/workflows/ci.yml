@@ -28,7 +28,7 @@ jobs:
       - name: Backend tests
         if: hashFiles('backend/tests/test_*.py') != ''
         run: |
-          pip install -r backend/requirements.txt
+          pip install -r backend/requirements-dev.txt
           cd backend && pytest -q
 
       - name: Frontend tests and build
