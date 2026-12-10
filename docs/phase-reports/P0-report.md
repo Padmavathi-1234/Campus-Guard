@@ -165,3 +165,50 @@ N/A (no screens). `/health` exposes no design surface.
 - Shell copy is intentionally minimal; it is not the final screen copy (P5 owns that).
 - The `*` route redirects to `/login` so no unknown path renders a blank page.
 - No open question blocks this issue.
+
+## Issue #4 - Backend container and Alembic baseline
+
+- Issue: #4 `[P0][backend] Backend container and Alembic baseline`
+- Branch: `feat/4-backend-container`
+- Date: 2026-12-10
+
+### Files created or changed
+
+- `backend/Dockerfile`: python:3.12-slim, pinned requirements, non-root uid/gid 10001, `/data` owned by it, stdlib `HEALTHCHECK`, `entrypoint.sh` as entrypoint.
+- `backend/entrypoint.sh`: `alembic upgrade head` then `exec uvicorn app.main:app --host 0.0.0.0 --port 8000`.
+- `backend/.dockerignore`: excludes `.venv`, caches, `*.db`, `.env`, `.git`; keeps `tests/` because compose runs pytest in the image.
+- `backend/alembic.ini`, `backend/alembic/env.py`, `backend/alembic/script.py.mako`.
+- `backend/alembic/versions/0001_baseline.py`: empty baseline so `upgrade head` works from an empty database.
+
+### Tests run and results
+
+| Command | Summary line | Exit |
+|---|---|---|
+| `docker build -t campusguard-backend:test ./backend` | `naming to docker.io/library/campusguard-backend:test done` | 0 |
+| `docker run` with `DATABASE_URL=sqlite:////data/campusguard.db`, then `GET /health` | container `Up 8 seconds (healthy)`, `{"status":"ok","version":"0.1.0","environment":"development"}` | 0 |
+| `docker inspect --format 'user={{.Config.User}} health={{.State.Health.Status}}'` | `user=10001 health=healthy` | 0 |
+| `docker exec ... id` | `uid=10001(appuser) gid=10001(appuser)` | 0 |
+| `docker exec ... select version_num from alembic_version` | `[('0001_baseline',)]` | 0 |
+| `DATABASE_URL=sqlite:///./tmp_baseline.db alembic upgrade head` on an empty file | `Running upgrade  -> 0001_baseline`, exit 0 | 0 |
+| `python -m pytest -q` (backend) | `9 passed, 1 warning in 0.16s` | 0 |
+| `python -m ruff check .` (backend) | `All checks passed!` | 0 |
+
+### Guardrail checklist
+
+| Guardrail | Status | Evidence |
+|---|---|---|
+| G7 | PASS | Runtime requirements unchanged; no provider SDK in the image. |
+| G8 | PASS | No AWS SDK; the image never calls AWS. The health probe is a local HTTP GET. |
+| G9 | PASS | No secret in the image or the Dockerfile; `JWT_SECRET` and `DATABASE_URL` are runtime env. `.dockerignore` excludes `.env` and `*.db`. |
+| G13 | PASS | README/plan still state the MVP does not call AWS; no deployment script runs by default. |
+| G1-G6, G10-G12, G14 | N/A | No product behaviour in this issue. |
+
+### Design compliance
+
+N/A (no screens).
+
+### Deviations and open questions
+
+- The Dockerfile installs only `requirements.txt` (runtime). `tests/` is copied so `docker compose run --rm backend pytest -q` needs `requirements-dev.txt` mounted or installed by the caller; the compose task (#6) records the exact command. Locally the venv runs the suite.
+- `alembic/env.py` sets `render_as_batch=True` for SQLite so later `ALTER` migrations work without table rebuilds being hand-written.
+- No open question blocks this issue.
