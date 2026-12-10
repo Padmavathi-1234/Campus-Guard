@@ -117,3 +117,43 @@ N/A (no screens).
 - `verify_token` returns normalised claims (`sub` and `zone_id` as ints, `role` as `UserRole`). The database remains authoritative; #12 reloads the user and ignores forged claims.
 - bcrypt truncates passwords beyond 72 bytes by design; request schemas in #13 cap the password length so the behaviour is explicit.
 - No open question blocks this issue.
+
+## Issue #12 - RBAC dependencies, scope_zone and forged-claim defence
+
+- Issue: #12 `[P1][backend] RBAC dependencies, scope_zone and forged-claim defence`
+- Branch: `feat/12-rbac`
+- Date: 2026-12-10
+
+### Files created or changed
+
+- `backend/app/rbac.py`: `token_claims` (bearer parsing), `current_user` (reloads the user and rejects inactive or missing accounts with 401), `require_roles(*roles)` (403 outside the allow-list) and `scope_zone(user, requested_zone_id)` (operators may ask for any zone; everyone else is pinned to their database zone).
+- `backend/app/db.py`: in-memory SQLite URLs now use `StaticPool`, so the one connection is shared across test threads (TestClient runs handlers in a worker thread). Without it every request saw an empty database.
+- `backend/pyproject.toml`: FastAPI dependency markers are registered as immutable calls for the Bugbear rule, so `Depends(...)` in a route signature is not flagged.
+- `backend/tests/test_rbac_matrix.py`: 11 tests across the role matrix, missing/invalid tokens, deactivated user, forged role claim, forged zone claim and zone scoping.
+
+### Tests run and results
+
+| Command | Summary line | Exit |
+|---|---|---|
+| `python -m pytest -q` (backend) | `41 passed, 1 warning in 1.29s` | 0 |
+| `python -m ruff check .` (backend) | `All checks passed!` | 0 |
+| `bash scripts/check_guardrails.sh` | `RESULT: PASSED` | 0 |
+
+### Guardrail checklist
+
+| Guardrail | Status | Evidence |
+|---|---|---|
+| G3 | PASS | No token, invalid token and deactivated user are 401; a role outside the allow-list is 403; a forged role claim is ignored because the role comes from the database. |
+| G11 | PASS | `scope_zone` returns 403 when a non-operator asks for another zone, and a forged `zone_id` claim does not change the returned zone. |
+| G9 | PASS | Tests use throwaway secrets from the environment, never a real key. |
+| G1, G2, G4-G8, G10, G12-G14 | N/A | No product behaviour, notification, AWS or user-facing copy in this issue. |
+
+### Design compliance
+
+N/A (no screens).
+
+### Deviations and open questions
+
+- The zone rule is enforced in `scope_zone`; the query layer in P2/P3 must call it rather than trusting a query parameter. This is stated here so the later issues have one rule to follow.
+- The `users` fixture returns ORM objects after the creating session commits and closes; `expire_on_commit=False` keeps their ids readable, and every request reloads them in its own session.
+- No open question blocks this issue.
