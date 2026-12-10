@@ -6,6 +6,7 @@ from collections.abc import Iterator
 
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from app.config import Settings
 
@@ -18,9 +19,13 @@ def make_engine(database_url: str) -> Engine:
     """
 
     is_sqlite = database_url.startswith("sqlite")
+    is_in_memory = database_url in {"sqlite://", "sqlite:///:memory:"}
     engine = create_engine(
         database_url,
         connect_args={"check_same_thread": False} if is_sqlite else {},
+        # An in-memory database lives in one connection. A StaticPool shares that
+        # connection across threads, so tests and TestClient see the same tables.
+        poolclass=StaticPool if is_in_memory else None,
         pool_pre_ping=True,
         future=True,
     )
