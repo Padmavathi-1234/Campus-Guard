@@ -307,3 +307,54 @@ N/A (infrastructure only). The app served through compose is the shell built in 
 - `.env` is optional in compose (`required: false`) so a fresh clone validates and starts with development defaults; the README still tells the team to copy `.env.example` to `.env`.
 - The backend healthcheck and frontend healthcheck are defined in the Dockerfiles, not repeated in compose, so there is one source of truth.
 - No open question blocks this issue.
+
+## Issue #7 - Makefile, real guardrail script and smoke script
+
+- Issue: #7 `[P0][ci] Makefile, real guardrail script and smoke script`
+- Branch: `feat/7-dev-tooling`
+- Date: 2026-12-10
+
+### Files created or changed
+
+- `Makefile`: `up`, `down`, `logs`, `seed`, `reset` (development-only guard), `test`, `lint`, `guardrails`, `smoke`.
+- `scripts/check_guardrails.sh`: real G7/G8/G9 checks (forbidden imports and pins, tracked `.env`, `AKIA` pattern).
+- `scripts/smoke.sh`: `/` 200, `/api/health` 200 with `status:ok`, `/api/alerts/active` 401.
+- `backend/app/routers/alerts.py` + `backend/tests/test_alerts_placeholder.py`: the temporary protected route that returns the documented 401 shape until P1/P2 replace it.
+- `frontend/eslint.config.js`: flat config for the existing `npm run lint` script.
+- `backend/Dockerfile`: named `runtime` stage, `dev` stage with test dependencies (ADR-018), `pyproject.toml` copied for pytest config; `entrypoint.sh` now runs `exec "$@"` when arguments are given.
+- `docker-compose.yml`: `backend-dev` under the `tools` profile for `make test`.
+
+### Tests run and results
+
+| Command | Summary line | Exit |
+|---|---|---|
+| `bash scripts/check_guardrails.sh` (clean tree) | `RESULT: PASSED` (7 checks) | 0 |
+| Probe 1: `backend/app/__guardrail_probe.py` containing `import boto3` | `RESULT: FAILED`, G8 failure printed | 1 |
+| Probe 2: tracked `probe_secret.txt` containing a synthetic key matching the AWS `AKIA` pattern | `RESULT: FAILED`, G9 failure printed | 1 |
+| `bash scripts/smoke.sh` against the running stack | `/` 200, `/api/health` 200 `status:ok`, `/api/alerts/active` 401, `RESULT: PASSED` | 0 |
+| `docker compose --profile tools run --rm backend-dev pytest -q` | `10 passed, 1 warning in 0.06s` | 0 |
+| `python -m pytest -q` in `backend/` (venv) | `10 passed, 1 warning in 0.06s` | 0 |
+| `npx eslint .` in `frontend/` | no output, exit 0 | 0 |
+| `npm test -- --run` in `frontend/` | `Test Files 1 passed (1)` / `Tests 2 passed (2)` | 0 |
+
+### Guardrail checklist
+
+| Guardrail | Status | Evidence |
+|---|---|---|
+| G7 | PASS | Script fails on `twilio`, `sendgrid`, `firebase_admin`, `pywebpush`, `onesignal` imports and pins; clean tree passes. |
+| G8 | PASS | Script fails on `boto3`/`botocore`/`aioboto3` imports, calls and pins; probe exported a real failure. |
+| G9 | PASS | Script fails on a tracked `.env` and on the `AKIA[0-9A-Z]{16}` pattern; probe exported a real failure. |
+| G3 | PASS | The placeholder `/alerts/active` refuses every unauthenticated request with the standard 401 body. |
+| G10 | PASS | No new user-facing copy or claim. |
+| G1, G2, G4-G6, G11-G14 | N/A | No product behaviour in this issue. |
+
+### Design compliance
+
+N/A (tooling only). `frontend/eslint.config.js` follows the Vite template conventions.
+
+### Deviations and open questions
+
+- `make` is not installed on this Windows host, so each Makefile target was verified through the exact command it wraps (compose build/run, pytest, eslint, guardrails, smoke). The Makefile itself is exercised in CI only indirectly; the team on Linux/macOS uses it directly.
+- The backend entrypoint now forwards arguments (`exec "$@"`). Without it, `docker compose run backend pytest` started uvicorn and hung; this was observed and fixed in this issue.
+- `pyproject.toml` had to be copied into the image; without it pytest did not apply `pythonpath = ["."]` and failed with `ModuleNotFoundError: No module named 'app'` inside the container.
+- No open question blocks this issue.

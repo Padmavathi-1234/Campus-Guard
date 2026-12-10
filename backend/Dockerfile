@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -11,6 +11,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY alembic.ini ./
+COPY pyproject.toml ./
 COPY alembic ./alembic
 COPY app ./app
 COPY tests ./tests
@@ -32,3 +33,12 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD python -c "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"
 
 ENTRYPOINT ["/app/entrypoint.sh"]
+
+# Test/development stage: adds pytest, httpx and ruff. The runtime service never
+# uses this stage, so production images stay free of dev dependencies.
+FROM runtime AS dev
+
+USER root
+COPY requirements-dev.txt ./
+RUN pip install --no-cache-dir -r requirements-dev.txt
+USER 10001

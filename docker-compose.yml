@@ -31,5 +31,19 @@ services:
     restart: unless-stopped
     # Healthcheck is defined in frontend/Dockerfile.
 
+  # `make test` uses this profile: the dev stage has pytest and ruff installed.
+  backend-dev:
+    profiles: ["tools"]
+    build:
+      context: ./backend
+      target: dev
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: test
+      DATABASE_URL: sqlite:////tmp/campusguard-test.db
+    restart: "no"
+
 volumes:
   campusguard-data:
