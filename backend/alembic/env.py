@@ -10,6 +10,7 @@ from logging.config import fileConfig
 
 from alembic import context
 from app.config import Settings
+from app.models import Base
 from sqlalchemy import engine_from_config, pool
 
 config = context.config
@@ -19,8 +20,7 @@ if config.config_file_name is not None:
 
 config.set_main_option("sqlalchemy.url", Settings().database_url)
 
-# Models land in P1; Base.metadata is wired in then for autogenerate support.
-target_metadata = None
+target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
