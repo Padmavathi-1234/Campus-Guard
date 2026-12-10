@@ -260,3 +260,50 @@ N/A for layout (shell unchanged). Security headers (`nosniff`, `no-referrer`, `D
 - Upstream DNS is resolved per request (`resolver 127.0.0.11` plus a variable `proxy_pass`). A static `proxy_pass http://backend:8000/` made `nginx -t` fail when the backend container was absent and stale after a backend restart.
 - `backend/entrypoint.sh` was rewritten to LF after a Windows checkout turned it into CRLF, which broke the container with `exec /app/entrypoint.sh: no such file or directory`; `.gitattributes` now prevents a repeat (ADR-017).
 - No open question blocks this issue.
+
+## Issue #6 - Compose, environment example and Docker ignores
+
+- Issue: #6 `[P0][backend] Compose, environment example and Docker ignores`
+- Branch: `feat/6-compose`
+- Date: 2026-12-10
+
+### Files created or changed
+
+- `docker-compose.yml`: one network, named volume `campusguard-data:/data`, backend without published ports, frontend on `8080:8080`, health-gated `depends_on`, `restart: unless-stopped`, optional `.env` (`required: false`).
+- `.env.example`: every variable documented with placeholder values only.
+- `.dockerignore` at the repository root (per-service files landed in #4 and #5).
+
+### Tests run and results
+
+| Command | Summary line | Exit |
+|---|---|---|
+| `docker compose config --quiet` | `compose config OK` | 0 |
+| `docker compose up --build -d` | both containers created; backend `Healthy` before frontend starts | 0 |
+| `docker compose ps` | `campusguard-backend-1 Up (healthy) 8000/tcp`; `campusguard-frontend-1 Up (healthy) 0.0.0.0:8080->8080/tcp` | 0 |
+| `GET http://127.0.0.1:8080/` | `200` | 0 |
+| `GET http://127.0.0.1:8080/api/health` | `{"status":"ok","version":"0.1.0","environment":"development"}` | 0 |
+| `docker compose config --format json` | backend has no published ports; volume `campusguard-data` -> `/data`; frontend `8080` -> `8080`; `depends_on: service_healthy` | 0 |
+| `git check-ignore .env` | `.env` is ignored | 0 |
+| `python -m pytest -q` (backend) | `9 passed, 1 warning in 0.16s` | 0 |
+| `npm test -- --run` (frontend) | `Test Files 1 passed (1)` / `Tests 2 passed (2)` | 0 |
+
+### Guardrail checklist
+
+| Guardrail | Status | Evidence |
+|---|---|---|
+| G9 | PASS | `.env.example` has placeholders only; the real `.env` is git-ignored and excluded from every build context. |
+| G7 | PASS | No provider SDK added. |
+| G8 | PASS | No AWS SDK; no external service in compose. |
+| G13 | PASS | Local demo only; no deployment step or claim. |
+| G1-G6, G10-G12, G14 | N/A | No product behaviour in this issue. |
+
+### Design compliance
+
+N/A (infrastructure only). The app served through compose is the shell built in #3.
+
+### Deviations and open questions
+
+- The issue text and Docker plan say frontend `8080:80`; the unprivileged nginx image listens on 8080, so compose maps `8080:8080` (ADR-016). The host-facing URL is unchanged.
+- `.env` is optional in compose (`required: false`) so a fresh clone validates and starts with development defaults; the README still tells the team to copy `.env.example` to `.env`.
+- The backend healthcheck and frontend healthcheck are defined in the Dockerfiles, not repeated in compose, so there is one source of truth.
+- No open question blocks this issue.
