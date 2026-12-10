@@ -212,3 +212,51 @@ N/A (no screens).
 - The Dockerfile installs only `requirements.txt` (runtime). `tests/` is copied so `docker compose run --rm backend pytest -q` needs `requirements-dev.txt` mounted or installed by the caller; the compose task (#6) records the exact command. Locally the venv runs the suite.
 - `alembic/env.py` sets `render_as_batch=True` for SQLite so later `ALTER` migrations work without table rebuilds being hand-written.
 - No open question blocks this issue.
+
+## Issue #5 - Frontend container and nginx proxy
+
+- Issue: #5 `[P0][frontend] Frontend container and nginx proxy`
+- Branch: `feat/5-frontend-container`
+- Date: 2026-12-10
+
+### Files created or changed
+
+- `frontend/Dockerfile`: `node:20-alpine` build stage with `VITE_API_BASE_URL=/api`, `nginxinc/nginx-unprivileged:1.27-alpine` runtime, wget healthcheck (ADR-016).
+- `frontend/nginx.conf`: SPA fallback, `/api/` prefix strip to `backend:8000`, security headers, `client_max_body_size 1m`, request-time DNS resolution through Docker's resolver.
+- `frontend/.dockerignore`: no `node_modules`, `dist`, `.git`, `.env`, `tests`.
+- `.gitattributes`: LF for shell, Mako and YAML files (ADR-017).
+
+### Tests run and results
+
+| Command | Summary line | Exit |
+|---|---|---|
+| `docker build -t campusguard-frontend:test ./frontend` | `naming to docker.io/library/campusguard-frontend:test done` | 0 |
+| `docker run --rm --entrypoint nginx campusguard-frontend:test -t` | `nginx: configuration file /etc/nginx/nginx.conf test is successful` | 0 |
+| `docker run` then `GET /` and `GET /staff` | both `200`; headers `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` | 0 |
+| `docker inspect` + `docker exec id` | `user=101 health=healthy`, `uid=101(nginx) gid=101(nginx)` | 0 |
+| Frontend + backend on a shared network, `GET /api/health` | `{"status":"ok","version":"0.1.0","environment":"development"}` | 0 |
+| `npm test -- --run` (frontend) | `Test Files 1 passed (1)` / `Tests 2 passed (2)` | 0 |
+| `npm run build` (frontend) | `✓ built in 1.87s` | 0 |
+| `bash scripts/check_guardrails.sh` | `placeholder: replaced in P0` | 0 |
+
+### Guardrail checklist
+
+| Guardrail | Status | Evidence |
+|---|---|---|
+| G7 | PASS | No provider SDK; the image only serves static files and proxies to the local backend. |
+| G8 | PASS | No AWS SDK; no AWS endpoint; the proxy target is the compose service `backend:8000`. |
+| G9 | PASS | No secret baked into the image; `.dockerignore` excludes `.env`; nginx config contains no credentials. |
+| G10 | PASS | Image serves the existing shell; no new copy or claim. |
+| G13 | PASS | The proxy is local compose only; no deployment claim. |
+| G1-G6, G11, G12, G14 | N/A | No product behaviour in this issue. |
+
+### Design compliance
+
+N/A for layout (shell unchanged). Security headers (`nosniff`, `no-referrer`, `DENY`) are applied to every response.
+
+### Deviations and open questions
+
+- `nginxinc/nginx-unprivileged:1.27-alpine` replaces `nginx:1.27-alpine` so the container runs as uid 101 and still passes the phase exit check that both containers are non-root (ADR-016). The host port stays 8080; compose maps `8080:8080`.
+- Upstream DNS is resolved per request (`resolver 127.0.0.11` plus a variable `proxy_pass`). A static `proxy_pass http://backend:8000/` made `nginx -t` fail when the backend container was absent and stale after a backend restart.
+- `backend/entrypoint.sh` was rewritten to LF after a Windows checkout turned it into CRLF, which broke the container with `exec /app/entrypoint.sh: no such file or directory`; `.gitattributes` now prevents a repeat (ADR-017).
+- No open question blocks this issue.
