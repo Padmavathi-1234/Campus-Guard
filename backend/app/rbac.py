@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -21,11 +21,12 @@ _bearer = HTTPBearer(auto_error=False)
 
 
 def token_claims(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> dict:
     if credentials is None or not credentials.credentials:
         raise HTTPException(status_code=401, detail=INVALID_TOKEN_MESSAGE)
-    return verify_token(credentials.credentials)
+    return verify_token(credentials.credentials, settings=request.app.state.settings)
 
 
 def current_user(

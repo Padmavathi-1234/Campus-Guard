@@ -157,3 +157,48 @@ N/A (no screens).
 - The zone rule is enforced in `scope_zone`; the query layer in P2/P3 must call it rather than trusting a query parameter. This is stated here so the later issues have one rule to follow.
 - The `users` fixture returns ORM objects after the creating session commits and closes; `expire_on_commit=False` keeps their ids readable, and every request reloads them in its own session.
 - No open question blocks this issue.
+
+## Issue #13 - Login, /me, /zones routers and consistent error bodies
+
+- Issue: #13 `[P1][backend] Login, /me, /zones routers and consistent error bodies`
+- Branch: `feat/13-auth-routes`
+- Date: 2026-12-10
+
+### Files created or changed
+
+- `backend/app/schemas.py`: `LoginRequest` (password capped at bcrypt's 72 bytes), `UserSummary` (no hash field), `TokenResponse`, `ZoneSummary`.
+- `backend/app/routers/auth.py`: `POST /auth/login`. Success returns the token and user summary; every failure is the same 401. Success and failure both write an audit row; the failure row stores a 32-character SHA-256 fingerprint of the normalised email, never the password or the plain email.
+- `backend/app/routers/users.py`: `GET /me` behind `current_user`.
+- `backend/app/routers/zones.py`: `GET /zones` behind `current_user`, active zones only, ordered by name.
+- `backend/app/rbac.py`: token verification now uses the running app's settings (`request.app.state.settings`) instead of re-reading the environment.
+- `backend/app/main.py`: registers the three routers.
+- `backend/tests/test_auth_routes.py`: 11 tests for login success/failure, no hash in the response, audit rows, inactive user, `/me`, `/zones` and the generic 500.
+
+### Tests run and results
+
+| Command | Summary line | Exit |
+|---|---|---|
+| `python -m pytest -q` (backend) | `52 passed, 1 warning in 4.70s` | 0 |
+| `python -m ruff check .` (backend) | `All checks passed!` | 0 |
+| `bash scripts/check_guardrails.sh` | `RESULT: PASSED` | 0 |
+
+### Guardrail checklist
+
+| Guardrail | Status | Evidence |
+|---|---|---|
+| G3 | PASS | Login success and wrong password are covered; malformed, missing and expired tokens are 401 (the last two from #11/#12). |
+| G6 | PASS | Both login outcomes write an append-only audit row; a successful login records the actor id. |
+| G9 | PASS | No password or plain email is written to the audit row; only a truncated SHA-256 fingerprint. No secret in code; the token uses the app settings. |
+| G11 | PASS | The failure row avoids the plain email; `/me` only returns the caller's own profile. |
+| G1, G2, G4, G5, G7, G8, G10, G12-G14 | N/A | No incident, alert, notification, AWS or new user-facing marketing copy. |
+
+### Design compliance
+
+N/A (no screens).
+
+### Deviations and open questions
+
+- Login rate limiting is not part of this issue. It is tracked as #53 (P7 error and rate-limit hardening), as the architecture section 7 describes it as a local-only measure.
+- The 500 handler already existed from P0; this issue proves it in test mode and keeps the body generic. In development the response is still generic; the traceback goes to the structured log, not the client.
+- `/zones` returns only active zones to every role; operators do not receive inactive ones because no screen needs them.
+- No open question blocks this issue.
