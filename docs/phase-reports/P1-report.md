@@ -80,3 +80,40 @@ N/A (no screens).
 - `record()` flushes but does not commit: the caller owns the transaction so a failed business action cannot leave a stray audit row. The test commits immediately after recording.
 - The SQLite foreign-key pragma is installed in `make_engine`, so tests and the runtime enforce the same constraints.
 - No open question blocks this issue.
+
+## Issue #11 - Password hashing and JWT issue/verify
+
+- Issue: #11 `[P1][backend] Password hashing and JWT issue/verify`
+- Branch: `feat/11-auth-tokens`
+- Date: 2026-12-10
+
+### Files created or changed
+
+- `backend/app/auth.py`: `hash_password`, `verify_password` (passlib bcrypt), `issue_token` (sub, role, zone_id, iat, exp) and `verify_token` (normalises claims, one 401 message for expired, tampered, wrong-secret or incomplete tokens).
+- `backend/tests/test_auth_rbac.py`: 9 tests.
+
+### Tests run and results
+
+| Command | Summary line | Exit |
+|---|---|---|
+| `python -m pytest -q` (backend) | `30 passed, 1 warning in 1.16s` | 0 |
+| `python -m ruff check .` (backend) | `All checks passed!` | 0 |
+
+### Guardrail checklist
+
+| Guardrail | Status | Evidence |
+|---|---|---|
+| G3 | PASS | `verify_token` raises 401 with one generic message for every failure; no claim is trusted without a valid signature. |
+| G9 | PASS | The signing key comes from `Settings`; no secret or hash literal in code or tests (tests use `test-secret` and throwaway hashes). |
+| G10 | PASS | The only user-facing string is the generic 401 message. |
+| G1, G2, G4-G8, G11-G14 | N/A | No product behaviour in this issue. |
+
+### Design compliance
+
+N/A (no screens).
+
+### Deviations and open questions
+
+- `verify_token` returns normalised claims (`sub` and `zone_id` as ints, `role` as `UserRole`). The database remains authoritative; #12 reloads the user and ignores forged claims.
+- bcrypt truncates passwords beyond 72 bytes by design; request schemas in #13 cap the password length so the behaviour is explicit.
+- No open question blocks this issue.
