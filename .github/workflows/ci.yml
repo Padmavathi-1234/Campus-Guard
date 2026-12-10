@@ -1,0 +1,38 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Guardrail script (G7, G8, G9)
+        run: bash scripts/check_guardrails.sh
+
+      # The backend and frontend do not exist until P0 lands. These two
+      # conditions are temporary and are removed in the P0 foundation PR.
+      - name: Backend tests
+        if: hashFiles('backend/requirements.txt') != ''
+        run: |
+          pip install -r backend/requirements.txt
+          cd backend && pytest -q
+
+      - name: Frontend tests and build
+        if: hashFiles('frontend/package.json') != ''
+        run: |
+          cd frontend
+          npm ci
+          npm test -- --run
+          npm run build
