@@ -55,3 +55,56 @@ N/A for this issue (no frontend screens). The dependency set follows ADR-001 and
 - The frontend toolchain is pinned to majors that support the Node 20 runtime in the CI gate: Vite 6.4.6, Vitest 3.2.7, jsdom 26.1.0, `@testing-library/jest-dom` 6.9.1. The newest Vite 8, Vitest 5 and jsdom 31 require Node 22+ and would break the specified CI. Recorded as ADR-013.
 - `eslint@9.39.5` prints an upstream deprecation notice; it still runs. Revisit only if ADR-001 changes.
 - No open question blocks this issue.
+
+## Issue #2 - App factory, config guard and health endpoint
+
+- Issue: #2 `[P0][backend] App factory, config guard and health endpoint`
+- Branch: `feat/2-app-factory`
+- Date: 2026-12-10
+
+### Files created or changed
+
+- `backend/app/main.py` (factory, CORS, error handlers, router registration).
+- `backend/app/config.py` (pydantic-settings and the production `JWT_SECRET` guard).
+- `backend/app/logging_setup.py` (JSON logging).
+- `backend/app/errors.py` (one `{status, code, message}` error shape).
+- `backend/app/routers/health.py`, `backend/app/__init__.py`.
+- `backend/tests/conftest.py`, `backend/tests/test_health.py`, `backend/tests/test_config_guard.py`.
+
+### Tests run and results
+
+| Command | Summary line | Exit |
+|---|---|---|
+| `python -m pytest -q` (backend) | `9 passed, 1 warning in 0.06s` | 0 |
+| `python -m ruff check .` (backend) | `All checks passed!` | 0 |
+| `python -m uvicorn app.main:app --port 8011` then `GET /health` | `{"status":"ok","version":"0.1.0","environment":"development"}`, HTTP 200 | 0 |
+| `bash scripts/check_guardrails.sh` | `placeholder: replaced in P0` | 0 |
+
+### Guardrail checklist
+
+| Guardrail | Status | Evidence |
+|---|---|---|
+| G1 | N/A | No incident or alert code yet. |
+| G2 | N/A | No decision or alert code yet. |
+| G3 | N/A | No protected endpoint yet. |
+| G4 | N/A | No alert scope code yet. |
+| G5 | N/A | No acknowledgement code yet. |
+| G6 | N/A | No privileged action yet. |
+| G7 | PASS | No provider SDK imported; only FastAPI, Pydantic and stdlib. |
+| G8 | PASS | No AWS SDK imported; no AWS call. |
+| G9 | PASS | Secrets come from `Settings`; the JSON formatter does not log them and `/health` exposes none (test asserts no secret/password/token/key field). |
+| G10 | PASS | No statistics or safety claims; `/health` returns only status, version, environment. |
+| G11 | N/A | No incident data yet. |
+| G12 | PASS | Production refuses to start without a real `JWT_SECRET`; development uses a logged fallback only. |
+| G13 | PASS | No deployment claim. |
+| G14 | PASS | This report records the work. |
+
+### Design compliance
+
+N/A (no screens). `/health` exposes no design surface.
+
+### Deviations and open questions
+
+- `docs_url` is disabled when `APP_ENV=production`; not required by the plan but consistent with "no stack traces outside development". No ADR needed.
+- The error shape `{status, code, message}` is fixed now so the P5 API client can match it.
+- No open question blocks this issue.
