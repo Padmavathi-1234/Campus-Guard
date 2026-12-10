@@ -42,3 +42,41 @@ N/A (no screens).
 - Enum values are stored as strings (`student`, `staff`, `operator`) with a CHECK constraint on SQLite, so the API can use the documented values directly.
 - `zone_id` is nullable so an operator can be campus-wide; students and staff require a zone at seed and request time (enforced in #10-#13).
 - No open question blocks this issue.
+
+## Issue #10 - Database session and append-only audit service
+
+- Issue: #10 `[P1][backend] Database session and append-only audit service`
+- Branch: `feat/10-db-audit`
+- Date: 2026-12-10
+
+### Files created or changed
+
+- `backend/app/db.py`: `make_engine()` (SQLite foreign keys on every connection), the runtime engine from `DATABASE_URL`, `SessionLocal`, and the `get_db` dependency.
+- `backend/app/services/audit.py`: `record(db, action, actor_id, entity, entity_id, meta)` adds and flushes one row; the module has no update or delete function.
+- `backend/tests/test_audit.py`: persistence, default meta, no update/delete API, `get_db` yields and closes.
+
+### Tests run and results
+
+| Command | Summary line | Exit |
+|---|---|---|
+| `python -m pytest -q` (backend) | `22 passed, 1 warning in 0.39s` | 0 |
+| `python -m ruff check .` (backend) | `All checks passed!` | 0 |
+
+### Guardrail checklist
+
+| Guardrail | Status | Evidence |
+|---|---|---|
+| G6 | PASS | Only `record` exists in `app.services.audit`; the test asserts no `update`/`delete`/`edit`/`remove`/`purge` attribute. |
+| G11 | PASS | Audit entries can reference an actor but no read endpoint exists yet; visibility is enforced with RBAC. |
+| G9 | PASS | No secret or credential in the session layer; the URL comes from settings. |
+| G1-G5, G7, G8, G10, G12-G14 | N/A | No product behaviour in this issue. |
+
+### Design compliance
+
+N/A (no screens).
+
+### Deviations and open questions
+
+- `record()` flushes but does not commit: the caller owns the transaction so a failed business action cannot leave a stray audit row. The test commits immediately after recording.
+- The SQLite foreign-key pragma is installed in `make_engine`, so tests and the runtime enforce the same constraints.
+- No open question blocks this issue.
