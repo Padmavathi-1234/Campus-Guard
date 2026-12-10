@@ -358,3 +358,54 @@ N/A (tooling only). `frontend/eslint.config.js` follows the Vite template conven
 - The backend entrypoint now forwards arguments (`exec "$@"`). Without it, `docker compose run backend pytest` started uvicorn and hung; this was observed and fixed in this issue.
 - `pyproject.toml` had to be copied into the image; without it pytest did not apply `pythonpath = ["."]` and failed with `ModuleNotFoundError: No module named 'app'` inside the container.
 - No open question blocks this issue.
+
+## Issue #8 - README, ADR-001, AI assistance record and P0 report
+
+- Issue: #8 `[P0][docs] README, ADR-001, AI assistance record and P0 report`
+- Branch: `docs/8-p0-docs`
+- Date: 2026-12-10
+
+### Files created or changed
+
+- `README.md`: what it is, honesty statement, Docker quick start, non-Docker steps, tests, reset, demo-account placeholder, documentation links, guardrail notes.
+- `docs/architecture.md`: in-repo copy of the six layers, workflow, permissions, data model, API surface, security model and ports from `context/04_ARCHITECTURE.md`.
+- `docs/adr/ADR-001-stack.md`: the frozen stack and packaging decision, cross-referencing ADR-008.
+- `docs/AI_ASSISTANCE.md`: first G14 entry.
+- `.github/workflows/ci.yml`: removed the temporary `if: hashFiles(...)` conditions; backend and frontend steps always run (ADR-012 closed).
+- `docs/decisions.md`: ADR-012 marked removed in #8.
+
+### Tests run and results
+
+| Command | Summary line | Exit |
+|---|---|---|
+| `bash scripts/check_guardrails.sh` | `RESULT: PASSED` (7 checks, including the new docs) | 0 |
+| `python -m pytest -q` in `backend/` (venv) | `10 passed, 1 warning in 0.06s` | 0 |
+| `npm test -- --run` in `frontend/` | `Test Files 1 passed (1)` / `Tests 2 passed (2)` | 0 |
+| `npm run build` in `frontend/` | `✓ built in 1.87s` | 0 |
+| `bash scripts/smoke.sh` against the running stack | `RESULT: PASSED` | 0 |
+| CI on this PR | backend and frontend steps run without conditions | pending merge gate |
+
+### Guardrail checklist
+
+| Guardrail | Status | Evidence |
+|---|---|---|
+| G8 | PASS | README and architecture state that the MVP does not call AWS. |
+| G10 | PASS | README reviewed: no statistics, savings, carbon or competitor claims; only the DESIGN.md tagline. |
+| G13 | PASS | AWS material is labelled PROPOSED and not deployed; no live SMS is claimed. |
+| G14 | PASS | `docs/AI_ASSISTANCE.md` records the assistance and the human decisions. |
+| G7 | PASS | README states alerts are in-app only and other channels are stubs. |
+| G1-G6, G9, G11, G12 | N/A | No product behaviour in this issue; the guardrail script still passes G9. |
+
+### Design compliance
+
+- The README repeats the DESIGN.md tagline exactly and makes no visual claim beyond the
+  existing design reference.
+
+### Deviations and open questions
+
+- `docs/aws/` does not exist yet; the README marks it as added in P6 so no path is
+  claimed before it lands.
+- Demo account names and zones are labelled "seeded in P1"; they are not invented here.
+- This report is the P0 evidence required by the issue; it is appended to, not rewritten,
+  as phases land.
+- No open question blocks this issue. P0 has no open blocker at exit.
