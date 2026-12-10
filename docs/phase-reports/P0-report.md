@@ -330,7 +330,7 @@ N/A (infrastructure only). The app served through compose is the shell built in 
 |---|---|---|
 | `bash scripts/check_guardrails.sh` (clean tree) | `RESULT: PASSED` (7 checks) | 0 |
 | Probe 1: `backend/app/__guardrail_probe.py` containing `import boto3` | `RESULT: FAILED`, G8 failure printed | 1 |
-| Probe 2: tracked `probe_secret.txt` containing `AKIAABCDEFGHIJKLMNOP` | `RESULT: FAILED`, G9 failure printed | 1 |
+| Probe 2: tracked `probe_secret.txt` containing a synthetic key matching the AWS `AKIA` pattern | `RESULT: FAILED`, G9 failure printed | 1 |
 | `bash scripts/smoke.sh` against the running stack | `/` 200, `/api/health` 200 `status:ok`, `/api/alerts/active` 401, `RESULT: PASSED` | 0 |
 | `docker compose --profile tools run --rm backend-dev pytest -q` | `10 passed, 1 warning in 0.06s` | 0 |
 | `python -m pytest -q` in `backend/` (venv) | `10 passed, 1 warning in 0.06s` | 0 |
