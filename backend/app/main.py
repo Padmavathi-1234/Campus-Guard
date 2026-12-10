@@ -18,7 +18,7 @@ from app.errors import (
     validation_exception_handler,
 )
 from app.logging_setup import configure_logging
-from app.routers import health
+from app.routers import alerts, health
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -47,6 +47,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(Exception, unhandled_exception_handler)
 
     app.include_router(health.router)
+    app.include_router(alerts.router)
     return app
 
 
