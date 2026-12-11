@@ -1,3 +1,5 @@
+@import './styles/tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -8,6 +10,18 @@
 
 body {
   @apply bg-void text-text font-sans antialiased;
+  font-size: 16px;
+  line-height: 1.5;
   min-height: 100vh;
   margin: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.hero :focus-visible {
+  outline: 3px solid var(--on-shout);
+  outline-offset: 2px;
 }
