@@ -1,24 +1,37 @@
-"""Alert creation service enforcing the human gate and scope rules (G2, G4, G6).
-
-Fan-out deliveries land in P4; in P3, ``create_alert`` creates the active alert row
-only after confirming the operator role, an approved incident, valid scope, and no
-existing alert for that incident.
-"""
+"""Alert creation service enforcing the human gate and scope rules (G2, G4, G6)."""
 
 from __future__ import annotations
+
+import logging
 
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from app.config import Settings
 from app.models import Alert, AlertStatus, Incident, IncidentStatus, User, UserRole, Zone
 from app.schemas import AlertCreate
 from app.services import audit
+from app.services.notifications import (
+    InAppNotifier,
+    NotificationPort,
+    enqueue_deliveries,
+    resolve_recipients,
+)
+
+logger = logging.getLogger(__name__)
 
 
-def create_alert(db: Session, operator: User, payload: AlertCreate) -> Alert:
-    """Create an active alert from an approved incident and record an audit row."""
+def create_alert(
+    db: Session,
+    operator: User,
+    payload: AlertCreate,
+    *,
+    notifier: NotificationPort | None = None,
+    settings: Settings | None = None,
+) -> Alert:
+    """Create an active alert from an approved incident and fan out deliveries."""
 
     if operator.role is not UserRole.OPERATOR:
         raise HTTPException(
@@ -90,7 +103,25 @@ def create_alert(db: Session, operator: User, payload: AlertCreate) -> Alert:
             "campus_wide": alert.zone_id is None,
         },
     )
-    db.commit()
+
+    try:
+        recipients = resolve_recipients(db, alert)
+        enqueue_deliveries(db, alert, recipients)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    active_notifier = notifier or InAppNotifier(db, settings=settings)
+    try:
+        active_notifier.send(alert, recipients)
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception(
+            "Notification dispatch failed after alert commit",
+            extra={"alert_id": alert.id},
+        )
 
     loaded = db.scalar(
         select(Alert).options(joinedload(Alert.zone)).where(Alert.id == alert.id)
