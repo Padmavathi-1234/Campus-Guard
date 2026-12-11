@@ -1,13 +1,14 @@
 # 16. Project state (live status, updated by the agent every session)
 
 ## Current phase
-P6 complete (#48–#51, plus login-page student self-registration `ADR-021`); ready for P7/P8/P9 completion.
+## Current phase
+P6 complete (#48–#51, plus login-page student self-registration `ADR-021`); P5 complete (#35–#47 closed); ready for P7/P8/P9 completion.
 
 ## Current work
-Completed P6 Stretch (#48 Assistance requests, #49 Duplicate grouping, #50 Zone filter for operators, #51 Voluntary safety updates) and login-page student self-registration (`GET /auth/zones`, `POST /auth/register`), verified locally (`186 passed`, `ruff` clean, `vitest 11 passed / 46 tests`, `eslint` 0 errors, `vite build` green, live app tested on `localhost:5173`), and merged to `main`.
+Completed P6 Stretch (#48 Assistance requests, #49 Duplicate grouping, #50 Zone filter for operators, #51 Voluntary safety updates) and login-page student self-registration (`GET /auth/zones`, `POST /auth/register`) on top of P5 (`0a96577`), verified locally (`186 passed`, `ruff` clean, `vitest 11 passed / 46 tests`, `eslint` 0 errors, `vite build` green, live app tested on `localhost:5173`), and merged to `main`.
 
 ## Last session summary
-2026-12-11: Completed P6 (#48–#51) and login-page student self-registration (`ADR-020`, `ADR-021`, `OQ-006` closed), verified full backend (`186 passed`) and frontend (`46 passed`) suites, updated `P6-report.md` and `docs/AI_ASSISTANCE.md`, and merged to `main`.
+2026-12-11: Completed P6 (#48–#51) and login-page student self-registration (`ADR-020`, `ADR-021`, `OQ-006` closed) on top of P5 (`#35`–`#47` closed in `0a96577`), verified full backend (`186 passed`) and frontend (`46 passed`) suites, updated `P6-report.md` and `docs/AI_ASSISTANCE.md`, and merged to `main`.
 
 ## Phase status
 
@@ -18,7 +19,7 @@ Completed P6 Stretch (#48 Assistance requests, #49 Duplicate grouping, #50 Zone 
 | P2 Incident intake and verification queue | Complete (#16–#20) | MET | docs/phase-reports/P2-report.md |
 | P3 Decisions and alert creation | Complete (#21–#25) | MET | docs/phase-reports/P3-report.md |
 | P4 Fan-out, acknowledgement, response and retry/DLQ | Complete (#26–#34 + P4b [DLQ]) | MET | docs/phase-reports/P4-report.md |
-| P5 Frontend MVP | Implemented (pending CI) | NOT MET | docs/phase-reports/P5-report.md |
+| P5 Frontend MVP | Complete (#35–#47) | MET | docs/phase-reports/P5-report.md |
 | P6 Stretch | Complete (#48–#51) | MET | docs/phase-reports/P6-report.md |
 | P7 Hardening, Docker final, demo | Not started | NOT MET | docs/phase-reports/P7-report.md |
 | P8 AWS blueprint (documentation) | Not started | NOT MET | docs/phase-reports/P8-report.md |
@@ -37,10 +38,10 @@ Completed P6 Stretch (#48 Assistance requests, #49 Duplicate grouping, #50 Zone 
 - `AC-ACK-1`, `AC-ACK-2`, `AC-ACK-3`: PASS (`test_alerts_flow.py`, `test_acks.py`, `ackButton.test.jsx`).
 - `AC-OPS-1`, `AC-OPS-2`: PASS (`test_responses.py`, `test_alerts_flow.py`, `operatorAlerts.test.jsx`).
 - `AC-DLQ-1`, `AC-DLQ-2`, `AC-DLQ-3`, `AC-DLQ-4`: PASS (`test_delivery_retry.py`, `test_dead_letters.py`, `test_delivery_faults.py`, `test_responses.py`).
-- `AC-UI-2` (partial `AlertComposer` & `Acknowledge`): PASS (`alertComposer.test.jsx`, `ackButton.test.jsx`).
+- `AC-CORE-2`, `AC-UI-1`, `AC-UI-2`, `AC-UI-3`, `AC-UI-4`: PASS (CI run `48830867650` + `#47` browser walkthrough).
 - `AC-DOCKER-4` (partial `test_seed.py`): PASS (`test_seed.py`); Docker smoke check scheduled in P7.
 - `AC-STR-1`, `AC-STR-2`, `AC-STR-3`, `AC-STR-4`: PASS (`test_stretch_assistance.py`, `test_stretch_duplicates.py`, `test_stretch_zone_filter.py`, `test_safety_updates.py`, `p6Stretch.test.jsx`).
-- All remaining criteria (`AC-CORE-2`, `AC-UI-1`, `AC-UI-3`, `AC-UI-4`, `AC-DLQ-5`, `AC-AWS-*`, `AC-PRES-*`): PENDING.
+- All remaining criteria (`AC-DLQ-5`, `AC-AWS-*`, `AC-PRES-*`): PENDING.
 
 ## Guardrail status
 Last `make guardrails` result: `RESULT: PASSED` (local + CI run `48759329569`).
