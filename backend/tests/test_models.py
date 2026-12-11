@@ -6,12 +6,18 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from app.models import (
+    Acknowledgement,
     Alert,
     AlertStatus,
+    AlertUpdate,
     AuditLog,
     Base,
+    DeadLetter,
     Decision,
     DecisionOutcome,
+    Delivery,
+    DeliveryChannel,
+    DeliveryStatus,
     Incident,
     IncidentStatus,
     IncidentType,
@@ -308,6 +314,193 @@ def test_alembic_upgrade_and_downgrade_through_decisions_alerts(
     try:
         tables = set(inspect(engine).get_table_names())
         assert {"zones", "users", "audit_logs", "incidents", "decisions", "alerts"} <= tables
+    finally:
+        engine.dispose()
+
+    command.downgrade(cfg, "base")
+    engine = create_engine(db_url)
+    try:
+        tables = set(inspect(engine).get_table_names())
+        assert tables == {"alembic_version"}
+    finally:
+        engine.dispose()
+
+    command.upgrade(cfg, "head")
+
+
+def _seed_alert(session: Session) -> tuple[Zone, User, User, Incident, Alert]:
+    zone, reporter, operator, incident = _seed_incident(session)
+    alert = Alert(
+        incident_id=incident.id,
+        type=incident.type,
+        severity=Severity.HIGH,
+        instructions="Proceed to the nearest open courtyard.",
+        zone_id=zone.id,
+        created_by=operator.id,
+    )
+    session.add(alert)
+    session.flush()
+    return zone, reporter, operator, incident, alert
+
+
+def test_delivery_unique_per_alert_user_channel_and_enum_guarded(session: Session) -> None:
+    _, reporter, _, _, alert = _seed_alert(session)
+
+    delivery = Delivery(
+        alert_id=alert.id,
+        user_id=reporter.id,
+        channel=DeliveryChannel.IN_APP,
+        status=DeliveryStatus.PENDING,
+    )
+    session.add(delivery)
+    session.commit()
+
+    stored = session.query(Delivery).one()
+    assert stored.channel is DeliveryChannel.IN_APP
+    assert stored.status is DeliveryStatus.PENDING
+    assert stored.attempt_count == 0
+    assert stored.last_error is None
+    assert stored.next_attempt_at is None
+    assert stored.delivered_at is None
+
+    session.add(
+        Delivery(
+            alert_id=alert.id,
+            user_id=reporter.id,
+            channel=DeliveryChannel.IN_APP,
+            status=DeliveryStatus.DELIVERED,
+        )
+    )
+    with pytest.raises(IntegrityError):
+        session.commit()
+    session.rollback()
+
+    session.add(
+        Delivery(
+            alert_id=alert.id,
+            user_id=reporter.id,
+            channel="sms",
+            status=DeliveryStatus.PENDING,
+        )
+    )
+    with pytest.raises(StatementError):
+        session.commit()
+    session.rollback()
+
+    session.add(
+        Delivery(
+            alert_id=alert.id,
+            user_id=reporter.id,
+            channel=DeliveryChannel.IN_APP,
+            status="unknown_status",
+        )
+    )
+    with pytest.raises(StatementError):
+        session.commit()
+    session.rollback()
+
+
+def test_acknowledgement_is_unique_per_alert_and_user(session: Session) -> None:
+    _, reporter, _, _, alert = _seed_alert(session)
+
+    ack = Acknowledgement(alert_id=alert.id, user_id=reporter.id)
+    session.add(ack)
+    session.commit()
+
+    stored = session.query(Acknowledgement).one()
+    assert stored.alert_id == alert.id
+    assert stored.user_id == reporter.id
+    assert stored.created_at is not None
+
+    session.add(Acknowledgement(alert_id=alert.id, user_id=reporter.id))
+    with pytest.raises(IntegrityError):
+        session.commit()
+    session.rollback()
+
+
+def test_alert_update_and_dead_letter_constraints(session: Session) -> None:
+    _, reporter, operator, _, alert = _seed_alert(session)
+
+    update = AlertUpdate(
+        alert_id=alert.id,
+        message="All clear on the first floor; stairwells remain open.",
+        created_by=operator.id,
+    )
+    delivery = Delivery(
+        alert_id=alert.id,
+        user_id=reporter.id,
+        channel=DeliveryChannel.IN_APP,
+        status=DeliveryStatus.DEAD,
+        attempt_count=3,
+        last_error="Simulated timeout",
+    )
+    session.add_all([update, delivery])
+    session.flush()
+
+    dead_letter = DeadLetter(
+        delivery_id=delivery.id,
+        alert_id=alert.id,
+        user_id=reporter.id,
+        channel=DeliveryChannel.IN_APP,
+        final_error="Simulated timeout",
+        attempt_count=3,
+    )
+    session.add(dead_letter)
+    session.commit()
+
+    stored_update = session.query(AlertUpdate).one()
+    assert stored_update.message.startswith("All clear")
+    assert stored_update.created_at is not None
+
+    stored_dlq = session.query(DeadLetter).one()
+    assert stored_dlq.delivery_id == delivery.id
+    assert stored_dlq.redriven_at is None
+    assert stored_dlq.attempt_count == 3
+
+    session.add(
+        DeadLetter(
+            delivery_id=delivery.id,
+            alert_id=alert.id,
+            user_id=reporter.id,
+            channel=DeliveryChannel.IN_APP,
+            final_error="Duplicate dead letter",
+            attempt_count=3,
+        )
+    )
+    with pytest.raises(IntegrityError):
+        session.commit()
+    session.rollback()
+
+
+def test_alembic_upgrade_and_downgrade_through_deliveries_acks_updates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    backend_root = Path(__file__).resolve().parents[1]
+    db_file = tmp_path / "migration_0005.db"
+    db_url = f"sqlite:///{db_file}"
+    monkeypatch.setenv("DATABASE_URL", db_url)
+    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv("JWT_SECRET", "migration-test-secret")
+
+    cfg = Config(str(backend_root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend_root / "alembic"))
+
+    command.upgrade(cfg, "head")
+    engine = create_engine(db_url)
+    try:
+        tables = set(inspect(engine).get_table_names())
+        assert {
+            "zones",
+            "users",
+            "audit_logs",
+            "incidents",
+            "decisions",
+            "alerts",
+            "deliveries",
+            "acknowledgements",
+            "alert_updates",
+            "dead_letters",
+        } <= tables
     finally:
         engine.dispose()
 
