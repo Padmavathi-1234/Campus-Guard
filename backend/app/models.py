@@ -18,6 +18,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -64,6 +65,18 @@ class DecisionOutcome(StrEnum):
 class AlertStatus(StrEnum):
     ACTIVE = "active"
     RESOLVED = "resolved"
+
+
+class DeliveryChannel(StrEnum):
+    IN_APP = "in_app"
+
+
+class DeliveryStatus(StrEnum):
+    PENDING = "pending"
+    DELIVERED = "delivered"
+    FAILED = "failed"
+    DEAD = "dead"
+    CANCELLED = "cancelled"
 
 
 def _enum_values(enum_type: type[StrEnum]) -> list[str]:
@@ -288,3 +301,148 @@ class Alert(Base):
     incident: Mapped[Incident] = relationship("Incident", foreign_keys=[incident_id])
     zone: Mapped[Zone | None] = relationship("Zone", foreign_keys=[zone_id])
     creator: Mapped[User] = relationship("User", foreign_keys=[created_by])
+
+
+class Delivery(Base):
+    """Per-recipient alert delivery record with retry and DLQ state (G7, ADR-019)."""
+
+    __tablename__ = "deliveries"
+    __table_args__ = (
+        UniqueConstraint(
+            "alert_id",
+            "user_id",
+            "channel",
+            name="uq_deliveries_alert_user_channel",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    alert_id: Mapped[int] = mapped_column(
+        ForeignKey("alerts.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    channel: Mapped[DeliveryChannel] = mapped_column(
+        Enum(
+            DeliveryChannel,
+            name="delivery_channel",
+            native_enum=False,
+            length=20,
+            values_callable=_enum_values,
+            validate_strings=True,
+        ),
+        nullable=False,
+        default=DeliveryChannel.IN_APP,
+    )
+    status: Mapped[DeliveryStatus] = mapped_column(
+        Enum(
+            DeliveryStatus,
+            name="delivery_status",
+            native_enum=False,
+            length=20,
+            values_callable=_enum_values,
+            validate_strings=True,
+        ),
+        nullable=False,
+        default=DeliveryStatus.PENDING,
+        index=True,
+    )
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    delivered_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    alert: Mapped[Alert] = relationship("Alert", foreign_keys=[alert_id])
+    user: Mapped[User] = relationship("User", foreign_keys=[user_id])
+
+
+class Acknowledgement(Base):
+    """Idempotent per-user acknowledgement of an active alert (G5, ADR-009)."""
+
+    __tablename__ = "acknowledgements"
+    __table_args__ = (
+        UniqueConstraint("alert_id", "user_id", name="uq_acknowledgements_alert_user"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    alert_id: Mapped[int] = mapped_column(
+        ForeignKey("alerts.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    alert: Mapped[Alert] = relationship("Alert", foreign_keys=[alert_id])
+    user: Mapped[User] = relationship("User", foreign_keys=[user_id])
+
+
+class AlertUpdate(Base):
+    """Append-only operator status update posted to an alert."""
+
+    __tablename__ = "alert_updates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    alert_id: Mapped[int] = mapped_column(
+        ForeignKey("alerts.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    message: Mapped[str] = mapped_column(String(500), nullable=False)
+    created_by: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    alert: Mapped[Alert] = relationship("Alert", foreign_keys=[alert_id])
+    author: Mapped[User] = relationship("User", foreign_keys=[created_by])
+
+
+class DeadLetter(Base):
+    """Exhausted delivery parked for operator inspection and redrive (ADR-019)."""
+
+    __tablename__ = "dead_letters"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    delivery_id: Mapped[int] = mapped_column(
+        ForeignKey("deliveries.id", ondelete="RESTRICT"), nullable=False, unique=True
+    )
+    alert_id: Mapped[int] = mapped_column(
+        ForeignKey("alerts.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    channel: Mapped[DeliveryChannel] = mapped_column(
+        Enum(
+            DeliveryChannel,
+            name="delivery_channel",
+            native_enum=False,
+            length=20,
+            values_callable=_enum_values,
+            validate_strings=True,
+        ),
+        nullable=False,
+    )
+    final_error: Mapped[str] = mapped_column(String(500), nullable=False)
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    redriven_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+
+    delivery: Mapped[Delivery] = relationship("Delivery", foreign_keys=[delivery_id])
+    alert: Mapped[Alert] = relationship("Alert", foreign_keys=[alert_id])
+    user: Mapped[User] = relationship("User", foreign_keys=[user_id])
