@@ -14,6 +14,9 @@ from app.models import (
     Acknowledgement,
     Alert,
     AlertStatus,
+    AlertUpdate,
+    Delivery,
+    DeliveryStatus,
     Incident,
     IncidentStatus,
     Severity,
@@ -190,3 +193,108 @@ def get_user_acknowledgements(
         )
     )
     return {ack.alert_id: ack for ack in rows}
+
+
+def list_alerts_for_operator(
+    db: Session,
+    *,
+    status: AlertStatus | None = None,
+) -> list[Alert]:
+    """List alerts for operators, optionally filtered by status."""
+
+    statement = select(Alert).options(joinedload(Alert.zone))
+    if status is not None:
+        statement = statement.where(Alert.status == status)
+    statement = statement.order_by(_SEVERITY_ORDER, Alert.created_at.desc(), Alert.id.desc())
+    return list(db.scalars(statement))
+
+
+def add_update(db: Session, operator: User, alert_id: int, message: str) -> AlertUpdate:
+    """Append an operator status update to an alert and record an audit row (G6)."""
+
+    if operator.role is not UserRole.OPERATOR:
+        raise HTTPException(
+            status_code=403,
+            detail="You do not have permission to perform this action.",
+        )
+
+    alert = db.get(Alert, alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Alert not found.")
+
+    update = AlertUpdate(
+        alert_id=alert.id,
+        message=message,
+        created_by=operator.id,
+    )
+    db.add(update)
+    db.flush()
+
+    audit.record(
+        db,
+        action="alert.update",
+        actor_id=operator.id,
+        entity="alert",
+        entity_id=alert.id,
+        meta={"update_id": update.id},
+    )
+    db.commit()
+    db.refresh(update)
+    return update
+
+
+def update_status(
+    db: Session, operator: User, alert_id: int, status: AlertStatus
+) -> Alert:
+    """Update alert status (active/resolved), cancelling pending deliveries on resolve."""
+
+    if operator.role is not UserRole.OPERATOR:
+        raise HTTPException(
+            status_code=403,
+            detail="You do not have permission to perform this action.",
+        )
+
+    alert = db.get(Alert, alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Alert not found.")
+
+    previous_status = alert.status
+    alert.status = status
+    db.flush()
+
+    audit.record(
+        db,
+        action="alert.status_change",
+        actor_id=operator.id,
+        entity="alert",
+        entity_id=alert.id,
+        meta={"from": previous_status.value, "to": status.value},
+    )
+
+    if status is AlertStatus.RESOLVED:
+        in_flight = list(
+            db.scalars(
+                select(Delivery).where(
+                    Delivery.alert_id == alert.id,
+                    Delivery.status.in_((DeliveryStatus.PENDING, DeliveryStatus.FAILED)),
+                )
+            )
+        )
+        for delivery in in_flight:
+            delivery.status = DeliveryStatus.CANCELLED
+            delivery.next_attempt_at = None
+        if in_flight:
+            audit.record(
+                db,
+                action="delivery.cancelled_on_resolve",
+                actor_id=operator.id,
+                entity="alert",
+                entity_id=alert.id,
+                meta={"cancelled_count": len(in_flight)},
+            )
+
+    db.commit()
+    loaded = db.scalar(
+        select(Alert).options(joinedload(Alert.zone)).where(Alert.id == alert.id)
+    )
+    return loaded if loaded is not None else alert

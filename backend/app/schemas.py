@@ -6,6 +6,7 @@ Only what a route needs is defined here; the ORM models stay in ``app.models``.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -24,6 +25,7 @@ LOCATION_DETAIL_MAX_LENGTH = 200
 DESCRIPTION_MAX_LENGTH = 1000
 DECISION_NOTE_MAX_LENGTH = 500
 INSTRUCTIONS_MAX_LENGTH = 1000
+ALERT_UPDATE_MESSAGE_MAX_LENGTH = 500
 
 
 class LoginRequest(BaseModel):
@@ -151,4 +153,56 @@ class AcknowledgementSummary(BaseModel):
     id: int
     alert_id: int
     user_id: int
+    created_at: datetime
+
+
+class AlertUpdateCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    message: str = Field(min_length=1, max_length=ALERT_UPDATE_MESSAGE_MAX_LENGTH)
+
+
+class AlertUpdateSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    alert_id: int
+    message: str
+    created_by: int
+    created_at: datetime
+
+
+class AlertStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: AlertStatus
+
+
+class DeliveryStatusCounts(BaseModel):
+    pending: int = 0
+    delivered: int = 0
+    failed: int = 0
+    dead: int = 0
+    cancelled: int = 0
+
+
+class AlertResponseSummary(BaseModel):
+    alert_id: int
+    status: AlertStatus
+    delivery_counts: DeliveryStatusCounts
+    total_deliveries: int
+    acknowledgement_count: int
+    updates: list[AlertUpdateSummary]
+
+
+class AuditLogSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    actor_id: int | None
+    actor_name: str | None = None
+    action: str
+    entity: str
+    entity_id: str | None
+    meta_json: dict[str, Any]
     created_at: datetime

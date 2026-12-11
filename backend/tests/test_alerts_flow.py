@@ -395,3 +395,117 @@ def test_list_active_alerts_enforces_zone_scope_and_hides_delivery_errors(
     assert by_id[zone_alert_id]["acknowledged"] is True
     assert by_id[zone_alert_id]["acknowledged_at"] is not None
     assert by_id[campus_alert_id]["acknowledged"] is False
+
+
+def test_operator_updates_and_resolve_block_further_acks_and_cancel_pending_deliveries(
+    client: TestClient,
+    session_factory,
+    campus_data: dict[str, object],
+    settings: Settings,
+) -> None:
+    operator = campus_data["operator"]
+    student_a1 = campus_data["student_a1"]
+    student_a2 = campus_data["student_a2"]
+    zone_a = campus_data["zone_a"]
+    approved_a = campus_data["approved_a"]
+    assert isinstance(operator, User)
+    assert isinstance(student_a1, User)
+    assert isinstance(student_a2, User)
+    assert isinstance(zone_a, Zone)
+    assert isinstance(approved_a, Incident)
+
+    created = client.post(
+        "/alerts",
+        headers=_auth(operator, settings),
+        json={
+            "incident_id": approved_a.id,
+            "severity": "high",
+            "instructions": "Evacuate Hostel A.",
+            "zone_id": zone_a.id,
+            "campus_wide": False,
+        },
+    )
+    assert created.status_code == 201
+    alert_id = created.json()["id"]
+
+    # Non-operator cannot post update or change status.
+    assert (
+        client.post(
+            f"/alerts/{alert_id}/updates",
+            headers=_auth(student_a1, settings),
+            json={"message": "Unauthorized update"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.patch(
+            f"/alerts/{alert_id}/status",
+            headers=_auth(student_a1, settings),
+            json={"status": "resolved"},
+        ).status_code
+        == 403
+    )
+
+    update_resp = client.post(
+        f"/alerts/{alert_id}/updates",
+        headers=_auth(operator, settings),
+        json={"message": "Fire crew arrived on site."},
+    )
+    assert update_resp.status_code == 201
+    assert update_resp.json()["message"] == "Fire crew arrived on site."
+
+    # Simulate one delivery still retrying when resolved.
+    with session_factory() as session:
+        pending_delivery = (
+            session.query(Delivery)
+            .filter_by(alert_id=alert_id, user_id=student_a2.id)
+            .one()
+        )
+        pending_delivery.status = DeliveryStatus.FAILED
+        session.commit()
+
+    resolve_resp = client.patch(
+        f"/alerts/{alert_id}/status",
+        headers=_auth(operator, settings),
+        json={"status": "resolved"},
+    )
+    assert resolve_resp.status_code == 200
+    assert resolve_resp.json()["status"] == "resolved"
+
+    # Resolved alerts disappear from active list and block acknowledgements with 409.
+    assert client.get("/alerts/active", headers=_auth(student_a1, settings)).json() == []
+    ack_after_resolve = client.post(
+        f"/alerts/{alert_id}/acknowledge",
+        headers=_auth(student_a1, settings),
+    )
+    assert ack_after_resolve.status_code == 409
+
+    with session_factory() as session:
+        cancelled_row = (
+            session.query(Delivery)
+            .filter_by(alert_id=alert_id, user_id=student_a2.id)
+            .one()
+        )
+        assert cancelled_row.status is DeliveryStatus.CANCELLED
+        assert (
+            session.query(AuditLog)
+            .filter_by(action="alert.update", entity="alert", entity_id=str(alert_id))
+            .count()
+            == 1
+        )
+        assert (
+            session.query(AuditLog)
+            .filter_by(action="alert.status_change", entity="alert", entity_id=str(alert_id))
+            .count()
+            == 1
+        )
+        assert (
+            session.query(AuditLog)
+            .filter_by(
+                action="delivery.cancelled_on_resolve",
+                entity="alert",
+                entity_id=str(alert_id),
+            )
+            .count()
+            == 1
+        )
