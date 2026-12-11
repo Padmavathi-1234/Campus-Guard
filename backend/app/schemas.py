@@ -1,16 +1,20 @@
-"""Request and response bodies for the identity endpoints.
+"""Request and response bodies for CAMPUSGUARD API endpoints.
 
 Only what a route needs is defined here; the ORM models stay in ``app.models``.
 """
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models import UserRole
+from app.models import IncidentStatus, IncidentType, Severity, UserRole
 
 # bcrypt only reads the first 72 bytes of a password, so the API caps it explicitly.
 PASSWORD_MAX_LENGTH = 72
+LOCATION_DETAIL_MAX_LENGTH = 200
+DESCRIPTION_MAX_LENGTH = 1000
 
 
 class LoginRequest(BaseModel):
@@ -39,3 +43,35 @@ class ZoneSummary(BaseModel):
 
     id: int
     name: str
+
+
+class IncidentCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    type: IncidentType
+    zone_id: int = Field(gt=0)
+    location_detail: str = Field(min_length=1, max_length=LOCATION_DETAIL_MAX_LENGTH)
+    description: str = Field(min_length=1, max_length=DESCRIPTION_MAX_LENGTH)
+    suggested_severity: Severity
+
+
+class IncidentSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    type: IncidentType
+    zone_id: int
+    zone_name: str | None = None
+    location_detail: str
+    description: str
+    suggested_severity: Severity
+    status: IncidentStatus
+    duplicate_of_id: int | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class OperatorIncidentSummary(IncidentSummary):
+    reporter_id: int
+    reporter_name: str
+    reporter_role: UserRole

@@ -1,7 +1,17 @@
 from __future__ import annotations
 
 import pytest
-from app.models import AuditLog, Base, User, UserRole, Zone
+from app.models import (
+    AuditLog,
+    Base,
+    Incident,
+    IncidentStatus,
+    IncidentType,
+    Severity,
+    User,
+    UserRole,
+    Zone,
+)
 from sqlalchemy import create_engine, event
 from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
@@ -123,5 +133,50 @@ def test_audit_actor_foreign_key_is_enforced(session: Session) -> None:
     )
 
     with pytest.raises(IntegrityError):
+        session.commit()
+    session.rollback()
+
+
+def test_incident_defaults_to_pending_and_stores_enums(session: Session) -> None:
+    zone = _zone()
+    session.add(zone)
+    session.flush()
+    user = _user(zone_id=zone.id)
+    session.add(user)
+    session.flush()
+
+    incident = Incident(
+        reporter_id=user.id,
+        type=IncidentType.FIRE,
+        zone_id=zone.id,
+        location_detail="Second floor corridor",
+        description="Smoke coming from electrical panel.",
+        suggested_severity=Severity.HIGH,
+    )
+    session.add(incident)
+    session.commit()
+
+    stored = session.query(Incident).one()
+    assert stored.status is IncidentStatus.PENDING
+    assert stored.type is IncidentType.FIRE
+    assert stored.suggested_severity is Severity.HIGH
+    assert stored.duplicate_of_id is None
+    assert stored.created_at is not None
+    assert stored.updated_at is not None
+
+
+def test_incident_rejects_unknown_type_and_missing_foreign_keys(session: Session) -> None:
+    session.add(
+        Incident(
+            reporter_id=999,
+            type="earthquake",
+            zone_id=999,
+            location_detail="Lab",
+            description="Test",
+            suggested_severity=Severity.LOW,
+        )
+    )
+
+    with pytest.raises(StatementError):
         session.commit()
     session.rollback()

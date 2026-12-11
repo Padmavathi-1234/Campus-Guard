@@ -1,6 +1,6 @@
-"""SQLAlchemy models for the identity layer (architecture 04 section 5).
+"""SQLAlchemy models for CAMPUSGUARD (architecture 04 section 5).
 
-Only the identity tables live here in P1; incidents, decisions and alerts land in
+Identity tables landed in P1; incidents land in P2; decisions and alerts land in
 later migrations.
 """
 
@@ -20,7 +20,7 @@ from sqlalchemy import (
     String,
     func,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Base(DeclarativeBase):
@@ -33,7 +33,30 @@ class UserRole(StrEnum):
     OPERATOR = "operator"
 
 
-def _role_values(enum_type: type[UserRole]) -> list[str]:
+class IncidentType(StrEnum):
+    FIRE = "fire"
+    MEDICAL = "medical"
+    SECURITY = "security"
+    FLOOD = "flood"
+    POWER = "power"
+    OTHER = "other"
+
+
+class Severity(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class IncidentStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    DUPLICATE = "duplicate"
+
+
+def _enum_values(enum_type: type[StrEnum]) -> list[str]:
     return [member.value for member in enum_type]
 
 
@@ -60,7 +83,7 @@ class User(Base):
             name="user_role",
             native_enum=False,
             length=20,
-            values_callable=_role_values,
+            values_callable=_enum_values,
             validate_strings=True,
         ),
         nullable=False,
@@ -91,3 +114,69 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class Incident(Base):
+    """Reported campus incident. Always starts as pending (G1)."""
+
+    __tablename__ = "incidents"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    reporter_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    type: Mapped[IncidentType] = mapped_column(
+        Enum(
+            IncidentType,
+            name="incident_type",
+            native_enum=False,
+            length=20,
+            values_callable=_enum_values,
+            validate_strings=True,
+        ),
+        nullable=False,
+    )
+    zone_id: Mapped[int] = mapped_column(
+        ForeignKey("zones.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    location_detail: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(String(1000), nullable=False)
+    suggested_severity: Mapped[Severity] = mapped_column(
+        Enum(
+            Severity,
+            name="severity",
+            native_enum=False,
+            length=20,
+            values_callable=_enum_values,
+            validate_strings=True,
+        ),
+        nullable=False,
+    )
+    status: Mapped[IncidentStatus] = mapped_column(
+        Enum(
+            IncidentStatus,
+            name="incident_status",
+            native_enum=False,
+            length=20,
+            values_callable=_enum_values,
+            validate_strings=True,
+        ),
+        nullable=False,
+        default=IncidentStatus.PENDING,
+        index=True,
+    )
+    duplicate_of_id: Mapped[int | None] = mapped_column(
+        ForeignKey("incidents.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    reporter: Mapped[User] = relationship("User", foreign_keys=[reporter_id])
+    zone: Mapped[Zone] = relationship("Zone", foreign_keys=[zone_id])
