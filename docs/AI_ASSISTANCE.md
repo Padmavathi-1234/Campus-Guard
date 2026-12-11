@@ -56,6 +56,18 @@ hidden or softened.
 - AI output: models, migration, schemas, service, router, frontend components, and tests.
 - Verification: tracked in `docs/phase-reports/P2-report.md` and `context/16_PROJECT_STATE.md`.
 
+## Entry 4 - 2026-12-11 - P3 Verification decisions and alert creation (#21-#25)
+
+- Scope: P3 issues #21 through #25 (`Decision` and `Alert` models, `0004_decisions_alerts`
+  migration, `record_decision`, `create_alert`, `POST /incidents/{id}/decision`,
+  `POST /alerts`, `DecisionPanel`, `AlertComposer`, `test_decisions_alerts.py`,
+  `test_gate_bypass.py`, `alertComposer.test.jsx`, `P3-report.md`).
+- AI output: models, migration, schemas, services, routers, frontend components, tests,
+  and phase report.
+- Verification: `ruff check` passed locally (`All checks passed!`); GitHub Actions CI
+  passed on PR #80 (`#25`), PR #86 (`#21`), PR #87 (`#22`), PR #88 (`#23`), and runs
+  on PR for `#24` (`test_gate_bypass.py`) before merge.
+
 ## What the team should know
 
 - The agent cannot see the judges' environment. Docker results were produced on the
