@@ -9,12 +9,13 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models import IncidentStatus, IncidentType, Severity, UserRole
+from app.models import DecisionOutcome, IncidentStatus, IncidentType, Severity, UserRole
 
 # bcrypt only reads the first 72 bytes of a password, so the API caps it explicitly.
 PASSWORD_MAX_LENGTH = 72
 LOCATION_DETAIL_MAX_LENGTH = 200
 DESCRIPTION_MAX_LENGTH = 1000
+DECISION_NOTE_MAX_LENGTH = 500
 
 
 class LoginRequest(BaseModel):
@@ -75,3 +76,22 @@ class OperatorIncidentSummary(IncidentSummary):
     reporter_id: int
     reporter_name: str
     reporter_role: UserRole
+
+
+class DecisionCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    decision: DecisionOutcome
+    note: str = Field(default="", max_length=DECISION_NOTE_MAX_LENGTH)
+
+
+class DecisionSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    incident_id: int
+    operator_id: int
+    decision: DecisionOutcome
+    note: str
+    status: IncidentStatus
+    created_at: datetime

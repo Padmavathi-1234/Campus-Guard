@@ -1,8 +1,14 @@
 from __future__ import annotations
 
 import pytest
-from app.models import IncidentType, Severity
-from app.schemas import DESCRIPTION_MAX_LENGTH, LOCATION_DETAIL_MAX_LENGTH, IncidentCreate
+from app.models import DecisionOutcome, IncidentType, Severity
+from app.schemas import (
+    DECISION_NOTE_MAX_LENGTH,
+    DESCRIPTION_MAX_LENGTH,
+    LOCATION_DETAIL_MAX_LENGTH,
+    DecisionCreate,
+    IncidentCreate,
+)
 from pydantic import ValidationError
 
 
@@ -66,3 +72,22 @@ def test_incident_create_rejects_invalid_severity_enum() -> None:
 def test_incident_create_rejects_non_positive_zone_id() -> None:
     with pytest.raises(ValidationError):
         IncidentCreate.model_validate(_valid_payload(zone_id=0))
+
+
+def test_decision_create_accepts_valid_payload_and_forbids_unknown_fields() -> None:
+    model = DecisionCreate.model_validate({"decision": "approved", "note": " Verified "})
+    assert model.decision is DecisionOutcome.APPROVED
+    assert model.note == "Verified"
+
+    with pytest.raises(ValidationError):
+        DecisionCreate.model_validate({"decision": "approved", "extra": "nope"})
+
+
+def test_decision_create_rejects_overlength_note_and_invalid_enum() -> None:
+    with pytest.raises(ValidationError):
+        DecisionCreate.model_validate(
+            {"decision": "rejected", "note": "x" * (DECISION_NOTE_MAX_LENGTH + 1)}
+        )
+
+    with pytest.raises(ValidationError):
+        DecisionCreate.model_validate({"decision": "escalate", "note": ""})
