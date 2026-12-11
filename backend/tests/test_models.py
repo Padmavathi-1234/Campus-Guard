@@ -1,9 +1,17 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+from alembic import command
+from alembic.config import Config
 from app.models import (
+    Alert,
+    AlertStatus,
     AuditLog,
     Base,
+    Decision,
+    DecisionOutcome,
     Incident,
     IncidentStatus,
     IncidentType,
@@ -12,7 +20,7 @@ from app.models import (
     UserRole,
     Zone,
 )
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
 
@@ -180,3 +188,135 @@ def test_incident_rejects_unknown_type_and_missing_foreign_keys(session: Session
     with pytest.raises(StatementError):
         session.commit()
     session.rollback()
+
+
+def _seed_incident(session: Session) -> tuple[Zone, User, User, Incident]:
+    zone = _zone()
+    session.add(zone)
+    session.flush()
+    reporter = _user(email="reporter@example.test", zone_id=zone.id)
+    operator = _user(email="operator@example.test", role=UserRole.OPERATOR, zone_id=None)
+    session.add_all([reporter, operator])
+    session.flush()
+    incident = Incident(
+        reporter_id=reporter.id,
+        type=IncidentType.FIRE,
+        zone_id=zone.id,
+        location_detail="Block B lobby",
+        description="Alarm panel triggered.",
+        suggested_severity=Severity.HIGH,
+    )
+    session.add(incident)
+    session.flush()
+    return zone, reporter, operator, incident
+
+
+def test_decision_incident_id_is_unique_and_enum_validated(session: Session) -> None:
+    _, _, operator, incident = _seed_incident(session)
+
+    session.add(
+        Decision(
+            incident_id=incident.id,
+            operator_id=operator.id,
+            decision=DecisionOutcome.APPROVED,
+            note="Confirmed by guard.",
+        )
+    )
+    session.commit()
+
+    stored = session.query(Decision).one()
+    assert stored.decision is DecisionOutcome.APPROVED
+    assert stored.note == "Confirmed by guard."
+
+    session.add(
+        Decision(
+            incident_id=incident.id,
+            operator_id=operator.id,
+            decision=DecisionOutcome.REJECTED,
+            note="Duplicate attempt.",
+        )
+    )
+    with pytest.raises(IntegrityError):
+        session.commit()
+    session.rollback()
+
+    session.add(
+        Decision(
+            incident_id=incident.id,
+            operator_id=operator.id,
+            decision="escalated",
+            note="",
+        )
+    )
+    with pytest.raises(StatementError):
+        session.commit()
+    session.rollback()
+
+
+def test_alert_incident_id_is_unique_and_supports_campus_wide_null_zone(
+    session: Session,
+) -> None:
+    _, _, operator, incident = _seed_incident(session)
+
+    alert = Alert(
+        incident_id=incident.id,
+        type=IncidentType.FIRE,
+        severity=Severity.CRITICAL,
+        instructions="Evacuate via nearest stairs.",
+        zone_id=None,
+        created_by=operator.id,
+    )
+    session.add(alert)
+    session.commit()
+
+    stored = session.query(Alert).one()
+    assert stored.status is AlertStatus.ACTIVE
+    assert stored.zone_id is None
+    assert stored.type is IncidentType.FIRE
+    assert stored.severity is Severity.CRITICAL
+
+    session.add(
+        Alert(
+            incident_id=incident.id,
+            type=IncidentType.FIRE,
+            severity=Severity.HIGH,
+            instructions="Second alert for same incident.",
+            zone_id=None,
+            created_by=operator.id,
+        )
+    )
+    with pytest.raises(IntegrityError):
+        session.commit()
+    session.rollback()
+
+
+def test_alembic_upgrade_and_downgrade_through_decisions_alerts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    backend_root = Path(__file__).resolve().parents[1]
+    db_file = tmp_path / "migration_0004.db"
+    db_url = f"sqlite:///{db_file}"
+    monkeypatch.setenv("DATABASE_URL", db_url)
+    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv("JWT_SECRET", "migration-test-secret")
+
+    cfg = Config(str(backend_root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend_root / "alembic"))
+
+    command.upgrade(cfg, "head")
+    engine = create_engine(db_url)
+    try:
+        tables = set(inspect(engine).get_table_names())
+        assert {"zones", "users", "audit_logs", "incidents", "decisions", "alerts"} <= tables
+    finally:
+        engine.dispose()
+
+    command.downgrade(cfg, "base")
+    engine = create_engine(db_url)
+    try:
+        tables = set(inspect(engine).get_table_names())
+        assert tables == {"alembic_version"}
+    finally:
+        engine.dispose()
+
+    command.upgrade(cfg, "head")
