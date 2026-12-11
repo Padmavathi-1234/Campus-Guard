@@ -12,6 +12,7 @@ from app.schemas import SafetyUpdateCreate, SafetyUpdateSummary
 from app.services.safety_updates import list_safety_updates, publish_safety_update
 
 router = APIRouter(prefix="/safety-updates", tags=["safety-updates"])
+_OPERATOR_ONLY = require_roles(UserRole.OPERATOR)
 
 
 def _to_summary(update: SafetyUpdate) -> SafetyUpdateSummary:
@@ -33,7 +34,7 @@ def _to_summary(update: SafetyUpdate) -> SafetyUpdateSummary:
 )
 def create_safety_update(
     body: SafetyUpdateCreate,
-    operator: User = Depends(require_roles(UserRole.OPERATOR)),
+    operator: User = Depends(_OPERATOR_ONLY),
     db: Session = Depends(get_db),
 ) -> SafetyUpdateSummary:
     return _to_summary(publish_safety_update(db, operator, body))

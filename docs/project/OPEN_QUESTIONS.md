@@ -10,4 +10,4 @@ default where one exists and never silently changes a rule.
 | OQ-003 | RESOLVED (2026-12-10): Section 8.6 of the PDF is the P5 task list and it agrees with prompt Part C8. | Used Part C8 and DESIGN.md; added the staff-route reuse note from 8.6 item 3 to issues #40 to #42. | Nothing. | Closed |
 | OQ-004 | Plan Section 5 step 6 says "alert view recorded only if acknowledged", which is ambiguous and implies view tracking. | No view tracking is built. | P5-8 and the audit view. | Open |
 | OQ-005 | Zone names are illustrative until the campus confirms (ADR-005). | Hostel A, Academic Block, Library, Canteen, Sports Ground. | P1 seed, P5 copy. | Open |
-| OQ-006 | Stretch order ADR-006 is "Proposed, team to confirm"; P6 issues are therefore labelled `blocked` and `open-question`. | Do not start P6. | P6 milestone. | Open |
+| OQ-006 | RESOLVED (2026-12-11): User confirmed implementing all four P6 stretch items in ADR-006 order (`#48` assistance requests, `#49` duplicate grouping, `#50` zone filter, `#51` safety updates) and merging to `main`. | Implemented all 4 P6 items with automated tests and guardrails intact. | Nothing. | Closed |
