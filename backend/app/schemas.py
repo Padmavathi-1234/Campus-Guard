@@ -223,3 +223,20 @@ class DeadLetterSummary(BaseModel):
     attempt_count: int
     created_at: datetime
     redriven_at: datetime | None = None
+
+
+class UserCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=120)
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=8, max_length=PASSWORD_MAX_LENGTH)
+    role: UserRole
+    zone_id: int | None = Field(default=None, gt=0)
+
+
+class UserRoleUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: UserRole
+    zone_id: int | None = Field(default=None, gt=0)

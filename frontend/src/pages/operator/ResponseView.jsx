@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getAlertResponses } from '../../api/endpoints.js'
+import DeliveryHealthBadge from '../../components/DeliveryHealthBadge.jsx'
 
 function formatTime(isoString) {
   if (!isoString) return ''
@@ -94,6 +95,7 @@ export default function ResponseView({
 
       {!loading && !error && data && (
         <>
+          <DeliveryHealthBadge counts={counts} />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="rounded-[6px] border border-line bg-surface p-3">
               <p className="text-xs font-semibold uppercase text-text-muted">
