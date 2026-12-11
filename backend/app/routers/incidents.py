@@ -1,19 +1,20 @@
-"""Incident intake and reporter list routes (P2 #18)."""
+"""Incident intake, reporter list and operator verification queue routes."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Incident, User, UserRole
-from app.rbac import require_roles
-from app.schemas import IncidentCreate, IncidentSummary
+from app.models import Incident, IncidentStatus, User, UserRole
+from app.rbac import current_user, require_roles
+from app.schemas import IncidentCreate, IncidentSummary, OperatorIncidentSummary
 from app.services import incidents as incidents_service
 
 router = APIRouter(prefix="/incidents", tags=["incidents"])
 
 _REPORTER_ROLES = require_roles(UserRole.STUDENT, UserRole.STAFF, UserRole.OPERATOR)
+_OPERATOR_ONLY = require_roles(UserRole.OPERATOR)
 
 
 def _to_summary(incident: Incident) -> IncidentSummary:
@@ -29,6 +30,25 @@ def _to_summary(incident: Incident) -> IncidentSummary:
         duplicate_of_id=incident.duplicate_of_id,
         created_at=incident.created_at,
         updated_at=incident.updated_at,
+    )
+
+
+def _to_operator_summary(incident: Incident) -> OperatorIncidentSummary:
+    return OperatorIncidentSummary(
+        id=incident.id,
+        type=incident.type,
+        zone_id=incident.zone_id,
+        zone_name=incident.zone.name if incident.zone is not None else None,
+        location_detail=incident.location_detail,
+        description=incident.description,
+        suggested_severity=incident.suggested_severity,
+        status=incident.status,
+        duplicate_of_id=incident.duplicate_of_id,
+        created_at=incident.created_at,
+        updated_at=incident.updated_at,
+        reporter_id=incident.reporter_id,
+        reporter_name=incident.reporter.name,
+        reporter_role=incident.reporter.role,
     )
 
 
@@ -48,3 +68,27 @@ def list_my_incidents(
     db: Session = Depends(get_db),
 ) -> list[IncidentSummary]:
     return [_to_summary(item) for item in incidents_service.list_my_incidents(db, user)]
+
+
+@router.get("", response_model=list[OperatorIncidentSummary])
+def list_queue(
+    status: IncidentStatus | None = Query(default=IncidentStatus.PENDING),
+    _: User = Depends(_OPERATOR_ONLY),
+    db: Session = Depends(get_db),
+) -> list[OperatorIncidentSummary]:
+    return [
+        _to_operator_summary(item)
+        for item in incidents_service.list_queue_incidents(db, status=status)
+    ]
+
+
+@router.get("/{incident_id}", response_model=OperatorIncidentSummary | IncidentSummary)
+def read_incident(
+    incident_id: int,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> OperatorIncidentSummary | IncidentSummary:
+    incident = incidents_service.get_visible_incident(db, user, incident_id)
+    if user.role is UserRole.OPERATOR:
+        return _to_operator_summary(incident)
+    return _to_summary(incident)

@@ -13,6 +13,8 @@ from app.models import (
     Base,
     Incident,
     IncidentStatus,
+    IncidentType,
+    Severity,
     User,
     UserRole,
     Zone,
@@ -315,6 +317,121 @@ def test_mine_returns_only_callers_incidents_without_reporter_identity(
     assert "reporter_role" not in items[0]
 
 
-def test_incident_intake_endpoints_require_authentication(client: TestClient) -> None:
+@pytest.mark.parametrize(
+    ("actor_key", "expected_status"),
+    [
+        ("student_a", 403),
+        ("staff", 403),
+        ("operator", 200),
+    ],
+)
+def test_operator_queue_rbac_matrix(
+    client: TestClient,
+    settings: Settings,
+    actors: dict[str, object],
+    actor_key: str,
+    expected_status: int,
+) -> None:
+    user = actors[actor_key]
+    assert isinstance(user, User)
+
+    response = client.get("/incidents?status=pending", headers=_auth(user, settings))
+
+    assert response.status_code == expected_status
+
+
+def test_operator_queue_includes_reporter_name_and_filters_by_status(
+    client: TestClient,
+    settings: Settings,
+    session_factory,
+    actors: dict[str, object],
+) -> None:
+    student_a = actors["student_a"]
+    operator = actors["operator"]
+    hostel_id = actors["hostel_id"]
+    assert isinstance(student_a, User)
+    assert isinstance(operator, User)
+    assert isinstance(hostel_id, int)
+
+    pending_resp = client.post(
+        "/incidents", json=_payload(hostel_id), headers=_auth(student_a, settings)
+    )
+    assert pending_resp.status_code == 201
+
+    with session_factory() as session:
+        session.add(
+            Incident(
+                reporter_id=student_a.id,
+                type=IncidentType.POWER,
+                zone_id=hostel_id,
+                location_detail="Basement",
+                description="Already reviewed item.",
+                suggested_severity=Severity.LOW,
+                status=IncidentStatus.APPROVED,
+            )
+        )
+        session.commit()
+
+    queue = client.get("/incidents?status=pending", headers=_auth(operator, settings))
+    assert queue.status_code == 200
+    items = queue.json()
+    assert len(items) == 1
+    assert items[0]["id"] == pending_resp.json()["id"]
+    assert items[0]["reporter_name"] == "Student A"
+    assert items[0]["reporter_role"] == "student"
+    assert items[0]["zone_name"] == "Hostel A"
+
+
+def test_get_incident_by_id_enforces_owner_or_operator_and_returns_404_otherwise(
+    client: TestClient,
+    settings: Settings,
+    actors: dict[str, object],
+) -> None:
+    student_a = actors["student_a"]
+    student_b = actors["student_b"]
+    staff = actors["staff"]
+    operator = actors["operator"]
+    hostel_id = actors["hostel_id"]
+    assert isinstance(student_a, User)
+    assert isinstance(student_b, User)
+    assert isinstance(staff, User)
+    assert isinstance(operator, User)
+    assert isinstance(hostel_id, int)
+
+    created = client.post(
+        "/incidents", json=_payload(hostel_id), headers=_auth(student_a, settings)
+    )
+    incident_id = created.json()["id"]
+
+    owner_view = client.get(
+        f"/incidents/{incident_id}", headers=_auth(student_a, settings)
+    )
+    assert owner_view.status_code == 200
+    assert "reporter_name" not in owner_view.json()
+
+    operator_view = client.get(
+        f"/incidents/{incident_id}", headers=_auth(operator, settings)
+    )
+    assert operator_view.status_code == 200
+    assert operator_view.json()["reporter_name"] == "Student A"
+    assert operator_view.json()["reporter_role"] == "student"
+
+    other_student = client.get(
+        f"/incidents/{incident_id}", headers=_auth(student_b, settings)
+    )
+    assert other_student.status_code == 404
+
+    other_staff = client.get(
+        f"/incidents/{incident_id}", headers=_auth(staff, settings)
+    )
+    assert other_staff.status_code == 404
+
+    missing = client.get("/incidents/999999", headers=_auth(operator, settings))
+    assert missing.status_code == 404
+
+
+def test_incident_endpoints_require_authentication(client: TestClient) -> None:
     assert client.post("/incidents", json=_payload(1)).status_code == 401
     assert client.get("/incidents/mine").status_code == 401
+    assert client.get("/incidents?status=pending").status_code == 401
+    assert client.get("/incidents/1").status_code == 401
