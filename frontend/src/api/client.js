@@ -39,7 +39,14 @@ export async function request(path, { method = 'GET', body, token } = {}) {
   }
 
   const text = await response.text()
-  const payload = text ? JSON.parse(text) : null
+  let payload = null
+  if (text) {
+    try {
+      payload = JSON.parse(text)
+    } catch {
+      payload = null
+    }
+  }
 
   if (!response.ok) {
     throw new ApiError(
@@ -49,6 +56,21 @@ export async function request(path, { method = 'GET', body, token } = {}) {
     )
   }
   return payload
+}
+
+export function loginRequest(email, password) {
+  return request('/auth/login', {
+    method: 'POST',
+    body: { email, password },
+  })
+}
+
+export function getMe(token) {
+  return request('/me', { token })
+}
+
+export function getZones(token) {
+  return request('/zones', { token })
 }
 
 export { API_BASE_URL }
