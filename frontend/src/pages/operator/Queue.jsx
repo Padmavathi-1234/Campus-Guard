@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
+import { getZones } from '../../api/client.js'
 import { getPendingIncidents } from '../../api/incidents.js'
 import SeverityBadge from '../../components/SeverityBadge.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
+import ZoneFilter from '../../components/ZoneFilter.jsx'
 
 function formatTime(isoString) {
   if (!isoString) return ''
@@ -16,20 +18,40 @@ export default function Queue({
   refreshKey = 0,
   selectedId = null,
   onSelect = null,
+  onItemsLoaded = null,
 }) {
   const [items, setItems] = useState(providedItems ?? [])
+  const [zones, setZones] = useState([])
+  const [zoneId, setZoneId] = useState(null)
   const [loading, setLoading] = useState(providedItems === null && Boolean(token))
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!token || providedItems !== null) return
+    let cancelled = false
+    getZones(token)
+      .then((list) => {
+        if (!cancelled) setZones(Array.isArray(list) ? list : [])
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [providedItems, token])
 
   const loadQueue = useCallback(() => {
     if (!token || providedItems !== null) return
     setLoading(true)
     setError('')
-    getPendingIncidents(token, 'pending')
-      .then((list) => setItems(Array.isArray(list) ? list : []))
+    getPendingIncidents(token, 'pending', zoneId)
+      .then((list) => {
+        const next = Array.isArray(list) ? list : []
+        setItems(next)
+        if (onItemsLoaded) onItemsLoaded(next)
+      })
       .catch((err) => setError(err.message || 'Could not load verification queue.'))
       .finally(() => setLoading(false))
-  }, [providedItems, token])
+  }, [onItemsLoaded, providedItems, token, zoneId])
 
   useEffect(() => {
     if (providedItems !== null) {
@@ -42,9 +64,20 @@ export default function Queue({
 
   return (
     <section className="card" aria-labelledby="queue-title">
-      <h2 id="queue-title" className="text-xl font-bold text-text">
-        Verification queue
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="queue-title" className="text-xl font-bold text-text">
+          Verification queue
+        </h2>
+        {providedItems === null && token && (
+          <ZoneFilter
+            isOperator
+            zones={zones}
+            value={zoneId}
+            onChange={setZoneId}
+            id="queue-zone-filter"
+          />
+        )}
+      </div>
 
       {loading && (
         <p role="status" className="mt-4 text-sm text-text-muted">

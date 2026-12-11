@@ -16,10 +16,12 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     Integer,
     String,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -77,6 +79,11 @@ class DeliveryStatus(StrEnum):
     FAILED = "failed"
     DEAD = "dead"
     CANCELLED = "cancelled"
+
+
+class AssistanceRequestStatus(StrEnum):
+    OPEN = "open"
+    HANDLED = "handled"
 
 
 def _enum_values(enum_type: type[StrEnum]) -> list[str]:
@@ -446,3 +453,79 @@ class DeadLetter(Base):
     delivery: Mapped[Delivery] = relationship("Delivery", foreign_keys=[delivery_id])
     alert: Mapped[Alert] = relationship("Alert", foreign_keys=[alert_id])
     user: Mapped[User] = relationship("User", foreign_keys=[user_id])
+
+
+class AssistanceRequest(Base):
+    """Per-user assistance request on an active, visible alert (P6 #48 / AC-STR-1)."""
+
+    __tablename__ = "assistance_requests"
+    __table_args__ = (
+        Index(
+            "uq_assistance_open_alert_user",
+            "alert_id",
+            "user_id",
+            unique=True,
+            sqlite_where=text("status = 'open'"),
+            postgresql_where=text("status = 'open'"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    alert_id: Mapped[int] = mapped_column(
+        ForeignKey("alerts.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    note: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    status: Mapped[AssistanceRequestStatus] = mapped_column(
+        Enum(
+            AssistanceRequestStatus,
+            name="assistance_request_status",
+            native_enum=False,
+            length=20,
+            values_callable=_enum_values,
+            validate_strings=True,
+        ),
+        nullable=False,
+        default=AssistanceRequestStatus.OPEN,
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    handled_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    handled_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    alert: Mapped[Alert] = relationship("Alert", foreign_keys=[alert_id])
+    user: Mapped[User] = relationship("User", foreign_keys=[user_id])
+    handler: Mapped[User | None] = relationship("User", foreign_keys=[handled_by])
+
+
+class SafetyUpdate(Base):
+    """Voluntary safety instructions published by operators (P6 #51 / AC-STR-4)."""
+
+    __tablename__ = "safety_updates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    body: Mapped[str] = mapped_column(String(1000), nullable=False)
+    zone_id: Mapped[int | None] = mapped_column(
+        ForeignKey("zones.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    created_by: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    zone: Mapped[Zone | None] = relationship("Zone", foreign_keys=[zone_id])
+
+    @property
+    def campus_wide(self) -> bool:
+        return self.zone_id is None

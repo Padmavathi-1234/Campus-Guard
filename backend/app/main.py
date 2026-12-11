@@ -23,7 +23,17 @@ from app.errors import (
     validation_exception_handler,
 )
 from app.logging_setup import configure_logging
-from app.routers import alerts, audit, auth, dead_letters, health, incidents, users, zones
+from app.routers import (
+    alerts,
+    audit,
+    auth,
+    dead_letters,
+    health,
+    incidents,
+    safety_updates,
+    users,
+    zones,
+)
 from app.services.retry import run_once
 
 logger = logging.getLogger(__name__)
@@ -84,6 +94,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(alerts.router)
     app.include_router(audit.router)
     app.include_router(dead_letters.router)
+    app.include_router(safety_updates.router)
     return app
 
 

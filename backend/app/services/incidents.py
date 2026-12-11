@@ -22,7 +22,7 @@ from app.models import (
     Zone,
 )
 from app.rbac import scope_zone
-from app.schemas import DecisionCreate, IncidentCreate
+from app.schemas import DecisionCreate, DuplicateMarkCreate, IncidentCreate
 from app.services import audit
 
 
@@ -84,7 +84,9 @@ def list_my_incidents(db: Session, user: User) -> list[Incident]:
 
 
 def list_queue_incidents(
-    db: Session, status: IncidentStatus | None = IncidentStatus.PENDING
+    db: Session,
+    status: IncidentStatus | None = IncidentStatus.PENDING,
+    zone_id: int | None = None,
 ) -> list[Incident]:
     """Return incidents for the operator verification queue."""
 
@@ -95,6 +97,8 @@ def list_queue_incidents(
     )
     if status is not None:
         statement = statement.where(Incident.status == status)
+    if zone_id is not None:
+        statement = statement.where(Incident.zone_id == zone_id)
     return list(db.scalars(statement))
 
 
@@ -172,3 +176,74 @@ def record_decision(
     db.refresh(decision_row)
     db.refresh(incident)
     return decision_row, incident
+
+
+def mark_duplicate(
+    db: Session,
+    operator: User,
+    incident_id: int,
+    payload: DuplicateMarkCreate,
+) -> Incident:
+    """Mark a pending incident as duplicate of an active/approved same-zone incident (AC-STR-2)."""
+
+    if operator.role is not UserRole.OPERATOR:
+        raise HTTPException(
+            status_code=403,
+            detail="You do not have permission to perform this action.",
+        )
+
+    incident = db.get(Incident, incident_id)
+    if incident is None:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+
+    if incident.status is not IncidentStatus.PENDING:
+        raise HTTPException(
+            status_code=409,
+            detail="Only pending incidents can be marked as duplicate.",
+        )
+
+    if payload.duplicate_of_id == incident.id:
+        raise HTTPException(
+            status_code=409,
+            detail="An incident cannot be marked as a duplicate of itself.",
+        )
+
+    parent = db.get(Incident, payload.duplicate_of_id)
+    if parent is None:
+        raise HTTPException(status_code=404, detail="Parent incident not found.")
+
+    if parent.zone_id != incident.zone_id:
+        raise HTTPException(
+            status_code=409,
+            detail="Duplicate incident must belong to the same zone.",
+        )
+
+    if parent.status not in {IncidentStatus.PENDING, IncidentStatus.APPROVED}:
+        raise HTTPException(
+            status_code=409,
+            detail="Target incident must be pending or approved.",
+        )
+
+    incident.status = IncidentStatus.DUPLICATE
+    incident.duplicate_of_id = parent.id
+    db.flush()
+
+    audit.record(
+        db,
+        action="incident.duplicate",
+        actor_id=operator.id,
+        entity="incident",
+        entity_id=incident.id,
+        meta={
+            "duplicate_of_id": parent.id,
+            "note": payload.note,
+        },
+    )
+    db.commit()
+
+    loaded = db.scalar(
+        select(Incident)
+        .options(joinedload(Incident.zone), joinedload(Incident.reporter))
+        .where(Incident.id == incident.id)
+    )
+    return loaded if loaded is not None else incident

@@ -1,7 +1,8 @@
 import { request } from './client.js'
 
-export function getActiveAlerts(token) {
-  return request('/alerts/active', { token })
+export function getActiveAlerts(token, zoneId = null) {
+  const query = zoneId ? `?zone_id=${encodeURIComponent(zoneId)}` : ''
+  return request(`/alerts/active${query}`, { token })
 }
 
 export function acknowledgeAlert(alertId, token) {
@@ -11,9 +12,12 @@ export function acknowledgeAlert(alertId, token) {
   })
 }
 
-export function getOperatorAlerts(token, status = null) {
-  const query = status ? `?status=${encodeURIComponent(status)}` : ''
-  return request(`/alerts${query}`, { token })
+export function getOperatorAlerts(token, status = null, zoneId = null) {
+  const params = new URLSearchParams()
+  if (status) params.set('status', status)
+  if (zoneId) params.set('zone_id', String(zoneId))
+  const qs = params.toString()
+  return request(`/alerts${qs ? `?${qs}` : ''}`, { token })
 }
 
 export function postAlertUpdate(alertId, message, token) {
@@ -75,6 +79,46 @@ export function createUser(payload, token) {
 export function updateUserRole(userId, payload, token) {
   return request(`/users/${userId}/role`, {
     method: 'PATCH',
+    body: payload,
+    token,
+  })
+}
+
+export function requestAssistance(alertId, note, token) {
+  return request(`/alerts/${alertId}/assist`, {
+    method: 'POST',
+    body: { note: note ?? '' },
+    token,
+  })
+}
+
+export function getAlertAssistanceRequests(alertId, token) {
+  return request(`/alerts/${alertId}/assist`, { token })
+}
+
+export function handleAssistanceRequest(requestId, token) {
+  return request(`/alerts/assist/${requestId}`, {
+    method: 'PATCH',
+    token,
+  })
+}
+
+export function markIncidentDuplicate(incidentId, { duplicate_of_id, note }, token) {
+  return request(`/incidents/${incidentId}/duplicate`, {
+    method: 'POST',
+    body: { duplicate_of_id, note: note ?? '' },
+    token,
+  })
+}
+
+export function getSafetyUpdates(token, zoneId = null) {
+  const query = zoneId ? `?zone_id=${encodeURIComponent(zoneId)}` : ''
+  return request(`/safety-updates${query}`, { token })
+}
+
+export function publishSafetyUpdate(payload, token) {
+  return request('/safety-updates', {
+    method: 'POST',
     body: payload,
     token,
   })

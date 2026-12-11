@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
+import { getZones } from '../../api/client.js'
 import {
   getOperatorAlerts,
   postAlertUpdate,
   updateAlertStatus,
 } from '../../api/endpoints.js'
 import SeverityBadge from '../../components/SeverityBadge.jsx'
+import ZoneFilter from '../../components/ZoneFilter.jsx'
 import ResponseView from './ResponseView.jsx'
 
 const UPDATE_MAX_LENGTH = 500
@@ -28,6 +30,8 @@ export default function ActiveAlertsOps({
 }) {
   const isForbiddenRole = Boolean(user?.role && user.role !== 'operator')
   const [alerts, setAlerts] = useState(providedAlerts ?? [])
+  const [zones, setZones] = useState([])
+  const [zoneId, setZoneId] = useState(null)
   const [loading, setLoading] = useState(
     !isForbiddenRole && providedAlerts === null && Boolean(token),
   )
@@ -37,15 +41,28 @@ export default function ActiveAlertsOps({
   const [openResponses, setOpenResponses] = useState({})
   const [responseRefreshKeys, setResponseRefreshKeys] = useState({})
 
+  useEffect(() => {
+    if (isForbiddenRole || !token || providedAlerts !== null) return
+    let cancelled = false
+    getZones(token)
+      .then((list) => {
+        if (!cancelled) setZones(Array.isArray(list) ? list : [])
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [isForbiddenRole, providedAlerts, token])
+
   const loadAlerts = useCallback(() => {
     if (isForbiddenRole || !token || providedAlerts !== null) return
     setLoading(true)
     setLoadError('')
-    getOperatorAlerts(token)
+    getOperatorAlerts(token, null, zoneId)
       .then((list) => setAlerts(Array.isArray(list) ? list : []))
       .catch((err) => setLoadError(err?.message || 'Could not load alerts.'))
       .finally(() => setLoading(false))
-  }, [isForbiddenRole, providedAlerts, token])
+  }, [isForbiddenRole, providedAlerts, token, zoneId])
 
   useEffect(() => {
     if (isForbiddenRole) return
@@ -141,11 +158,22 @@ export default function ActiveAlertsOps({
         <h2 id="operator-alerts-heading" className="text-[22px] font-bold leading-[1.25] text-text">
           Operator alerts
         </h2>
-        {token && providedAlerts === null && (
-          <button type="button" onClick={loadAlerts} className="btn btn--secondary text-xs">
-            Refresh
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {token && providedAlerts === null && (
+            <ZoneFilter
+              isOperator
+              zones={zones}
+              value={zoneId}
+              onChange={setZoneId}
+              id="operator-alerts-zone-filter"
+            />
+          )}
+          {token && providedAlerts === null && (
+            <button type="button" onClick={loadAlerts} className="btn btn--secondary text-xs">
+              Refresh
+            </button>
+          )}
+        </div>
       </div>
 
       {loading && (

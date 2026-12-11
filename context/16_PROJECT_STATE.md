@@ -19,7 +19,7 @@ Completed P5 Frontend MVP on top of `p4-complete` (`c8b3e23`): `RequireRole.jsx`
 | P3 Decisions and alert creation | Complete (#21–#25) | MET | docs/phase-reports/P3-report.md |
 | P4 Fan-out, acknowledgement, response and retry/DLQ | Complete (#26–#34 + P4b [DLQ]) | MET | docs/phase-reports/P4-report.md |
 | P5 Frontend MVP | Implemented (pending CI) | NOT MET | docs/phase-reports/P5-report.md |
-| P6 Stretch | Blocked on OQ-006 | NOT MET | docs/phase-reports/P6-report.md |
+| P6 Stretch | Implemented (#48–#51, pending CI) | NOT MET | docs/phase-reports/P6-report.md |
 | P7 Hardening, Docker final, demo | Not started | NOT MET | docs/phase-reports/P7-report.md |
 | P8 AWS blueprint (documentation) | Not started | NOT MET | docs/phase-reports/P8-report.md |
 | P9 Final alignment and submission readiness | Not started | NOT MET | docs/phase-reports/P9-report.md |
@@ -57,6 +57,7 @@ Maintained also in docs/AI_ASSISTANCE.md. Entries are added each session: date, 
 - 2026-12-11: Antigravity — P3 #21–#25 (`Decision` & `Alert` models, `0004_decisions_alerts` migration, `record_decision`, `create_alert`, `POST /incidents/{id}/decision`, `POST /alerts`, `DecisionPanel`, `AlertComposer`, `test_decisions_alerts.py`, `test_gate_bypass.py`, `alertComposer.test.jsx`, `P3-report.md`). Verified via `ruff check` and GitHub Actions CI on PRs #80, #86, #87, #88 (and #24 PR gated on CI).
 - 2026-12-11: Antigravity — P4a (#26–#34) and P4b [DLQ] (`Delivery`, `Acknowledgement`, `AlertUpdate`, `DeadLetter`, `0005_deliveries_acks_updates`, `services/notifications.py`, `ports_stubs.py`, `acks.py`, `responses.py`, `retry.py`, `dead_letters.py`, `routers/audit.py`, `routers/dead_letters.py`, `ActiveAlerts`, `ActiveAlertsOps`, `ResponseView`, backend + Vitest suites, `P4-report.md`). Verified locally (`158 passed`, `ruff check` `All checks passed!`, `check_guardrails.sh` `RESULT: PASSED`) and via GitHub Actions CI on PRs #90–#99 (CI run `48759329569`: `158 passed`, Vitest `6 passed` / `25 passed`, `✓ built in 1.47s`, `RESULT: PASSED`).
 - 2026-12-11: Antigravity — P5 Frontend MVP on top of `p4-complete` (`RequireRole`, `Layout`, `ErrorBanner`, `EmptyState`, `DeliveryHealthBadge`, `AuditView`, `DeadLetters`, updated `Queue`, `ResponseView`, role homes, `App.jsx`, `guards.test.jsx`, `deadLetters.test.jsx`, `auditView.test.jsx`, `P5-report.md`). G10 banned-terms scan passed locally; Vitest/build/ESLint pending CI.
+- 2026-12-11: Antigravity — P6 Stretch (#48 Assistance requests, #49 Duplicate grouping, #50 Zone filter for operators, #51 Voluntary safety updates): `AssistanceRequest` & `SafetyUpdate` models, `0006_p6_stretch` migration, service/router endpoints, `ZoneFilter`, `SafetyUpdatesPanel`, UI integrations in `ActiveAlerts`, `ResponseView`, `DecisionPanel`, `Queue`, `ActiveAlertsOps`, and backend/Vitest test suites (`test_stretch_assistance.py`, `test_stretch_duplicates.py`, `test_stretch_zone_filter.py`, `test_safety_updates.py`, `p6Stretch.test.jsx`). Syntax, AST isolation, line-length, G7/G8/G9, and G10 copy scans passed locally; `pytest`/`vitest`/`ruff`/CI pending.
 
 ## Open questions for the team
 1. Confirm the registered team name (currently CAMPUSGUARD in documents).

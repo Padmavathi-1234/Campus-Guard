@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAuth } from '../../auth/AuthContext.jsx'
 import Layout from '../../components/Layout.jsx'
 import RegisterAccount from '../../components/RegisterAccount.jsx'
+import SafetyUpdatesPanel from '../../components/SafetyUpdatesPanel.jsx'
 import ActiveAlertsOps from './ActiveAlertsOps.jsx'
 import AlertComposer from './AlertComposer.jsx'
 import AuditView from './AuditView.jsx'
@@ -12,6 +13,7 @@ import Queue from './Queue.jsx'
 const NAV_ITEMS = [
   { id: 'queue', label: 'Verification queue' },
   { id: 'alerts', label: 'Active alerts' },
+  { id: 'safety', label: 'Safety updates' },
   { id: 'audit', label: 'Audit log' },
   { id: 'dead-letters', label: 'Dead letters' },
   { id: 'register', label: 'Register account' },
@@ -23,6 +25,7 @@ export default function OperatorHome({ token: providedToken = null, user: provid
   const user = providedUser ?? auth.user
   const [activeTab, setActiveTab] = useState('queue')
   const [selectedIncident, setSelectedIncident] = useState(null)
+  const [queueItems, setQueueItems] = useState([])
   const [queueRefreshKey, setQueueRefreshKey] = useState(0)
 
   function handleDecided(updatedIncident) {
@@ -55,6 +58,7 @@ export default function OperatorHome({ token: providedToken = null, user: provid
                 refreshKey={queueRefreshKey}
                 selectedId={selectedIncident?.id ?? null}
                 onSelect={setSelectedIncident}
+                onItemsLoaded={setQueueItems}
               />
               <div className="space-y-6">
                 {selectedIncident ? (
@@ -63,6 +67,7 @@ export default function OperatorHome({ token: providedToken = null, user: provid
                       incident={selectedIncident}
                       token={token}
                       onDecided={handleDecided}
+                      duplicateCandidates={queueItems}
                     />
                     {selectedIncident.status === 'approved' && (
                       <div role="status" className="feedback--info text-sm">
@@ -87,6 +92,8 @@ export default function OperatorHome({ token: providedToken = null, user: provid
           )}
 
           {activeTab === 'alerts' && <ActiveAlertsOps token={token} user={user} />}
+
+          {activeTab === 'safety' && <SafetyUpdatesPanel token={token} canPublish />}
 
           {activeTab === 'audit' && <AuditView token={token} />}
 

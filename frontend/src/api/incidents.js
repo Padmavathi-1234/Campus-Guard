@@ -14,9 +14,12 @@ export function getMyIncidents(token) {
   return request('/incidents/mine', { token })
 }
 
-export function getPendingIncidents(token, status = 'pending') {
-  const query = status ? `?status=${encodeURIComponent(status)}` : ''
-  return request(`/incidents${query}`, { token })
+export function getPendingIncidents(token, status = 'pending', zoneId = null) {
+  const params = new URLSearchParams()
+  if (status) params.set('status', status)
+  if (zoneId) params.set('zone_id', String(zoneId))
+  const qs = params.toString()
+  return request(`/incidents${qs ? `?${qs}` : ''}`, { token })
 }
 
 export function getIncidentById(incidentId, token) {

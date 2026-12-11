@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { acknowledgeAlert, getActiveAlerts } from '../../api/endpoints.js'
+import { acknowledgeAlert, getActiveAlerts, requestAssistance } from '../../api/endpoints.js'
 import SeverityBadge from '../../components/SeverityBadge.jsx'
+
+const ASSIST_NOTE_MAX = 300
 
 const SEVERITY_RANK = {
   critical: 0,
@@ -47,6 +49,9 @@ export default function ActiveAlerts({ token, alerts: providedAlerts = null }) {
   const [loadError, setLoadError] = useState('')
   const [newAlertNotice, setNewAlertNotice] = useState('')
   const [ackStates, setAckStates] = useState({})
+  const [assistOpen, setAssistOpen] = useState({})
+  const [assistNotes, setAssistNotes] = useState({})
+  const [assistStates, setAssistStates] = useState({})
   const inFlightRef = useRef(new Set())
   const seenIdsRef = useRef(null)
 
@@ -140,6 +145,35 @@ export default function ActiveAlerts({ token, alerts: providedAlerts = null }) {
       }))
     } finally {
       inFlightRef.current.delete(alertId)
+    }
+  }
+
+  async function handleRequestAssistance(event, alertId) {
+    event.preventDefault()
+    const current = assistStates[alertId]
+    if (current?.status === 'sending' || current?.status === 'sent') return
+
+    const note = (assistNotes[alertId] ?? '').trim()
+    setAssistStates((prev) => ({
+      ...prev,
+      [alertId]: { status: 'sending', error: '' },
+    }))
+    try {
+      await requestAssistance(alertId, note, token)
+      setAssistStates((prev) => ({
+        ...prev,
+        [alertId]: { status: 'sent', error: '' },
+      }))
+      setAssistOpen((prev) => ({ ...prev, [alertId]: false }))
+    } catch (err) {
+      let message = err?.message || 'Could not send assistance request.'
+      if (err?.status === 404) {
+        message = 'This alert is not available to you.'
+      }
+      setAssistStates((prev) => ({
+        ...prev,
+        [alertId]: { status: 'error', error: message },
+      }))
     }
   }
 
@@ -274,7 +308,7 @@ export default function ActiveAlerts({ token, alerts: providedAlerts = null }) {
                     </div>
                   )}
 
-                  <div>
+                  <div className="flex flex-wrap items-center gap-3">
                     {isAcknowledged ? (
                       <div
                         className="inline-flex items-center gap-2 text-sm font-semibold"
@@ -312,7 +346,87 @@ export default function ActiveAlerts({ token, alerts: providedAlerts = null }) {
                         {isSending ? 'Sending…' : 'Acknowledge'}
                       </button>
                     )}
+
+                    {assistStates[alert.id]?.status === 'sent' ? (
+                      <span
+                        className="text-sm font-semibold"
+                        style={{ color: 'var(--info-text)' }}
+                      >
+                        Assistance requested
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAssistOpen((prev) => ({
+                            ...prev,
+                            [alert.id]: !prev[alert.id],
+                          }))
+                        }
+                        className="btn btn--secondary text-sm"
+                      >
+                        Request assistance
+                      </button>
+                    )}
                   </div>
+
+                  {assistStates[alert.id]?.error && (
+                    <div role="alert" className="feedback--error text-sm font-medium">
+                      {assistStates[alert.id].error}
+                    </div>
+                  )}
+
+                  {assistOpen[alert.id] && assistStates[alert.id]?.status !== 'sent' && (
+                    <form
+                      onSubmit={(event) => handleRequestAssistance(event, alert.id)}
+                      noValidate
+                      className="space-y-2 rounded-[6px] border border-line bg-surface p-3"
+                    >
+                      <label
+                        htmlFor={`assist-note-${alert.id}`}
+                        className="block text-sm font-medium text-text"
+                      >
+                        Assistance note (optional)
+                      </label>
+                      <textarea
+                        id={`assist-note-${alert.id}`}
+                        rows={2}
+                        maxLength={ASSIST_NOTE_MAX}
+                        value={assistNotes[alert.id] ?? ''}
+                        disabled={assistStates[alert.id]?.status === 'sending'}
+                        onChange={(event) =>
+                          setAssistNotes((prev) => ({
+                            ...prev,
+                            [alert.id]: event.target.value.slice(0, ASSIST_NOTE_MAX),
+                          }))
+                        }
+                        className="block min-h-[72px] w-full rounded-[6px] border border-line bg-surface-raised p-2.5 text-sm text-text"
+                      />
+                      <p className="text-xs text-text-muted">
+                        {(assistNotes[alert.id] ?? '').length} / {ASSIST_NOTE_MAX} characters
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="submit"
+                          disabled={assistStates[alert.id]?.status === 'sending'}
+                          className="btn btn--primary text-sm"
+                        >
+                          {assistStates[alert.id]?.status === 'sending'
+                            ? 'Sending…'
+                            : 'Send request'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAssistOpen((prev) => ({ ...prev, [alert.id]: false }))
+                          }
+                          className="btn btn--secondary text-sm"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </div>
               </li>
             )

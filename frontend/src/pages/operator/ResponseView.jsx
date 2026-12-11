@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getAlertResponses } from '../../api/endpoints.js'
+import { getAlertResponses, handleAssistanceRequest } from '../../api/endpoints.js'
 import DeliveryHealthBadge from '../../components/DeliveryHealthBadge.jsx'
 
 function formatTime(isoString) {
@@ -30,6 +30,8 @@ export default function ResponseView({
     !isForbiddenRole && providedResponses === null && Boolean(token && alertId),
   )
   const [error, setError] = useState('')
+  const [handlingId, setHandlingId] = useState(null)
+  const [assistError, setAssistError] = useState('')
 
   const loadResponses = useCallback(() => {
     if (isForbiddenRole || !token || !alertId || providedResponses !== null) return
@@ -61,6 +63,34 @@ export default function ResponseView({
 
   const counts = data?.delivery_counts ?? {}
   const updates = Array.isArray(data?.updates) ? data.updates : []
+  const assistanceRequests = Array.isArray(data?.assistance_requests)
+    ? data.assistance_requests
+    : []
+
+  async function onMarkHandled(requestId) {
+    if (handlingId !== null) return
+    setAssistError('')
+    setHandlingId(requestId)
+    try {
+      const updated = await handleAssistanceRequest(requestId, token)
+      setData((prev) => {
+        if (!prev) return prev
+        const nextList = (prev.assistance_requests ?? []).map((item) =>
+          item.id === requestId ? { ...item, ...updated } : item,
+        )
+        const nextOpen = nextList.filter((item) => item.status === 'open').length
+        return {
+          ...prev,
+          open_assistance_count: nextOpen,
+          assistance_requests: nextList,
+        }
+      })
+    } catch (err) {
+      setAssistError(err?.message || 'Could not mark request handled.')
+    } finally {
+      setHandlingId(null)
+    }
+  }
 
   return (
     <section className="glass space-y-4" aria-label={`Responses for alert ${alertId}`}>
@@ -105,6 +135,14 @@ export default function ResponseView({
                 {data.acknowledgement_count ?? 0}
               </p>
             </div>
+            <div className="rounded-[6px] border border-line bg-surface p-3">
+              <p className="text-xs font-semibold uppercase text-text-muted">
+                Open assistance
+              </p>
+              <p className="mt-1 text-2xl font-bold text-text">
+                {data.open_assistance_count ?? 0}
+              </p>
+            </div>
             {DELIVERY_STATUS_LABELS.map(({ key, label }) => (
               <div
                 key={key}
@@ -140,6 +178,48 @@ export default function ResponseView({
               </ul>
             )}
           </div>
+
+          {assistanceRequests.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-sm font-semibold text-text">Assistance requests</h4>
+              {assistError && (
+                <div role="alert" className="feedback--error text-sm font-medium">
+                  {assistError}
+                </div>
+              )}
+              <ul className="space-y-2">
+                {assistanceRequests.map((req) => (
+                  <li
+                    key={req.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-line bg-surface p-3 text-sm text-text"
+                  >
+                    <div>
+                      <p className="font-semibold">
+                        {req.user_name ?? `User #${req.user_id}`}{' '}
+                        <span className="text-xs font-normal uppercase text-text-muted">
+                          ({req.status})
+                        </span>
+                      </p>
+                      {req.note && <p className="mt-1 text-text">{req.note}</p>}
+                      <p className="mt-1 text-xs text-text-muted">
+                        {formatTime(req.created_at)}
+                      </p>
+                    </div>
+                    {req.status === 'open' && (
+                      <button
+                        type="button"
+                        disabled={handlingId === req.id}
+                        onClick={() => onMarkHandled(req.id)}
+                        className="btn btn--secondary text-xs"
+                      >
+                        {handlingId === req.id ? 'Saving…' : 'Mark handled'}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </>
       )}
     </section>

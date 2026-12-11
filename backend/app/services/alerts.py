@@ -22,6 +22,7 @@ from app.models import (
     UserRole,
     Zone,
 )
+from app.rbac import scope_zone
 from app.schemas import AlertCreate
 from app.services import audit
 from app.services.dead_letters import cancel_deliveries_for_alert
@@ -158,21 +159,29 @@ def is_alert_visible_to_user(alert: Alert, user: User) -> bool:
     return user.zone_id is not None and alert.zone_id == user.zone_id
 
 
-def list_active_alerts(db: Session, user: User) -> list[Alert]:
-    """List active alerts in ``user``'s scope sorted by severity then newest (G4)."""
+def list_active_alerts(
+    db: Session,
+    user: User,
+    *,
+    zone_id: int | None = None,
+) -> list[Alert]:
+    """List active alerts in ``user``'s scope sorted by severity then newest (G4, AC-STR-3)."""
 
+    scoped_zone_id = scope_zone(user, zone_id)
     statement = (
         select(Alert)
         .options(joinedload(Alert.zone))
         .where(Alert.status == AlertStatus.ACTIVE)
     )
-    if user.role is not UserRole.OPERATOR:
-        if user.zone_id is None:
-            statement = statement.where(Alert.zone_id.is_(None))
-        else:
-            statement = statement.where(
-                or_(Alert.zone_id == user.zone_id, Alert.zone_id.is_(None))
-            )
+    if user.role is UserRole.OPERATOR:
+        if scoped_zone_id is not None:
+            statement = statement.where(Alert.zone_id == scoped_zone_id)
+    elif scoped_zone_id is None:
+        statement = statement.where(Alert.zone_id.is_(None))
+    else:
+        statement = statement.where(
+            or_(Alert.zone_id == scoped_zone_id, Alert.zone_id.is_(None))
+        )
 
     statement = statement.order_by(_SEVERITY_ORDER, Alert.created_at.desc(), Alert.id.desc())
     return list(db.scalars(statement))
@@ -198,12 +207,15 @@ def list_alerts_for_operator(
     db: Session,
     *,
     status: AlertStatus | None = None,
+    zone_id: int | None = None,
 ) -> list[Alert]:
-    """List alerts for operators, optionally filtered by status."""
+    """List alerts for operators, optionally filtered by status and zone."""
 
     statement = select(Alert).options(joinedload(Alert.zone))
     if status is not None:
         statement = statement.where(Alert.status == status)
+    if zone_id is not None:
+        statement = statement.where(Alert.zone_id == zone_id)
     statement = statement.order_by(_SEVERITY_ORDER, Alert.created_at.desc(), Alert.id.desc())
     return list(db.scalars(statement))
 

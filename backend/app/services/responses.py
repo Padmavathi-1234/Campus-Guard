@@ -3,19 +3,26 @@
 from __future__ import annotations
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import case, func, select
+from sqlalchemy.orm import Session, joinedload
 
 from app.models import (
     Acknowledgement,
     Alert,
     AlertUpdate,
+    AssistanceRequest,
+    AssistanceRequestStatus,
     Delivery,
     DeliveryStatus,
     User,
     UserRole,
 )
-from app.schemas import AlertResponseSummary, AlertUpdateSummary, DeliveryStatusCounts
+from app.schemas import (
+    AlertResponseSummary,
+    AlertUpdateSummary,
+    AssistanceRequestSummary,
+    DeliveryStatusCounts,
+)
 
 
 def get_responses(db: Session, operator: User, alert_id: int) -> AlertResponseSummary:
@@ -61,6 +68,39 @@ def get_responses(db: Session, operator: User, alert_id: int) -> AlertResponseSu
         )
     )
 
+    open_first = case(
+        (AssistanceRequest.status == AssistanceRequestStatus.OPEN, 0),
+        else_=1,
+    )
+    assist_rows = list(
+        db.scalars(
+            select(AssistanceRequest)
+            .options(joinedload(AssistanceRequest.user))
+            .where(AssistanceRequest.alert_id == alert.id)
+            .order_by(
+                open_first,
+                AssistanceRequest.created_at.desc(),
+                AssistanceRequest.id.desc(),
+            )
+        )
+    )
+    open_assistance_count = sum(
+        1 for row in assist_rows if row.status is AssistanceRequestStatus.OPEN
+    )
+    assistance_requests = [
+        AssistanceRequestSummary(
+            id=row.id,
+            alert_id=row.alert_id,
+            user_id=row.user_id,
+            user_name=row.user.name if row.user is not None else None,
+            note=row.note,
+            status=row.status,
+            created_at=row.created_at,
+            handled_at=row.handled_at,
+        )
+        for row in assist_rows
+    ]
+
     return AlertResponseSummary(
         alert_id=alert.id,
         status=alert.status,
@@ -68,4 +108,6 @@ def get_responses(db: Session, operator: User, alert_id: int) -> AlertResponseSu
         total_deliveries=total_deliveries,
         acknowledgement_count=acknowledgement_count,
         updates=[AlertUpdateSummary.model_validate(item) for item in updates],
+        open_assistance_count=open_assistance_count,
+        assistance_requests=assistance_requests,
     )
