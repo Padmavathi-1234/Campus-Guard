@@ -48,6 +48,14 @@ hidden or softened.
   7.72s`, `RESULT: PASSED`) and PR #78 (`Test Files 2 passed (2)`, `Tests 7 passed (7)`,
   `✓ built in 1.77s`, `58 passed, 2 warnings in 11.89s`, `RESULT: PASSED`).
 
+## Entry 3 - 2026-12-11 - P2 Incident intake and verification queue (#16–#20)
+
+- Scope: P2 issues #16 through #20 (`Incident` model, `0003_incidents` migration,
+  validation schemas, `services/incidents.py`, `routers/incidents.py`, backend tests,
+  frontend `ReportForm`, `MyReports`, `Queue`, badges, API helpers, and Vitest suite).
+- AI output: models, migration, schemas, service, router, frontend components, and tests.
+- Verification: tracked in `docs/phase-reports/P2-report.md` and `context/16_PROJECT_STATE.md`.
+
 ## What the team should know
 
 - The agent cannot see the judges' environment. Docker results were produced on the
