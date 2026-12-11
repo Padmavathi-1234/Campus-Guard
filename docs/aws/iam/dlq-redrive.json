@@ -1,0 +1,61 @@
+{
+  "_comment": "PROPOSED — NOT APPLIED. Least-privilege IAM policy for Lambda: dlq-redrive (operator-only DLQ inspection and redrive to delivery queue; no Incident/Decision/Alert write).",
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InspectAndMoveFromDeliveryDLQ",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:ReceiveMessage",
+        "sqs:DeleteMessage",
+        "sqs:GetQueueAttributes",
+        "sqs:StartMessageMoveTask",
+        "sqs:ListMessageMoveTasks"
+      ],
+      "Resource": "arn:aws:sqs:<REGION>:<ACCOUNT_ID>:campusguard-delivery-dlq"
+    },
+    {
+      "Sid": "SendRedrivenMessagesToDeliveryQueue",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:SendMessage",
+        "sqs:GetQueueAttributes"
+      ],
+      "Resource": "arn:aws:sqs:<REGION>:<ACCOUNT_ID>:campusguard-delivery-queue"
+    },
+    {
+      "Sid": "VerifyAlertIsNotResolvedAndResetDelivery",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem"
+      ],
+      "Resource": "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-alerts"
+    },
+    {
+      "Sid": "ResetDeliveryForRedrive",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:UpdateItem"
+      ],
+      "Resource": "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-deliveries"
+    },
+    {
+      "Sid": "AppendRedriveAuditRow",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem"
+      ],
+      "Resource": "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-audit-log"
+    },
+    {
+      "Sid": "WriteFunctionLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:<REGION>:<ACCOUNT_ID>:log-group:/aws/lambda/campusguard-dlq-redrive:*"
+    }
+  ]
+}

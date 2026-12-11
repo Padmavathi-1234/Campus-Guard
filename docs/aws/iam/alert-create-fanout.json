@@ -1,0 +1,75 @@
+{
+  "_comment": "PROPOSED — NOT APPLIED. Least-privilege IAM policy for Lambda: alert-create-fanout (requires approved incident; sends to delivery SQS queue only).",
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "VerifyApprovedIncidentAndActiveZone",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-incidents",
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-zones"
+      ]
+    },
+    {
+      "Sid": "CreateAlertAndEnqueueDeliveryRecords",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem",
+        "dynamodb:GetItem",
+        "dynamodb:Query"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-alerts",
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-alerts/index/GSI2",
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-deliveries"
+      ]
+    },
+    {
+      "Sid": "ResolveInScopeRecipients",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:Query"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-users",
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-users/index/GSI2"
+      ]
+    },
+    {
+      "Sid": "PublishAlertApprovedEvent",
+      "Effect": "Allow",
+      "Action": [
+        "events:PutEvents"
+      ],
+      "Resource": "arn:aws:events:<REGION>:<ACCOUNT_ID>:event-bus/campusguard-events"
+    },
+    {
+      "Sid": "EnqueueToDeliveryQueueOnly",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:SendMessage"
+      ],
+      "Resource": "arn:aws:sqs:<REGION>:<ACCOUNT_ID>:campusguard-delivery-queue"
+    },
+    {
+      "Sid": "AppendAuditRow",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem"
+      ],
+      "Resource": "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-audit-log"
+    },
+    {
+      "Sid": "WriteFunctionLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:<REGION>:<ACCOUNT_ID>:log-group:/aws/lambda/campusguard-alert-create-fanout:*"
+    }
+  ]
+}

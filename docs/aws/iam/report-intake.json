@@ -1,0 +1,44 @@
+{
+  "_comment": "PROPOSED — NOT APPLIED. Least-privilege IAM policy for Lambda: report-intake (G1: no access to Alerts, EventBridge, SQS, or SNS).",
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "WritePendingIncidentAndReadOwnReports",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem",
+        "dynamodb:GetItem",
+        "dynamodb:Query"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-incidents",
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-incidents/index/GSI1"
+      ]
+    },
+    {
+      "Sid": "ReadActiveZones",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem"
+      ],
+      "Resource": "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-zones"
+    },
+    {
+      "Sid": "AppendAuditRow",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem"
+      ],
+      "Resource": "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-audit-log"
+    },
+    {
+      "Sid": "WriteFunctionLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:<REGION>:<ACCOUNT_ID>:log-group:/aws/lambda/campusguard-report-intake:*"
+    }
+  ]
+}
