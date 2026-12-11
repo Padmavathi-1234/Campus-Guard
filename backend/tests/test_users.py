@@ -90,10 +90,15 @@ def _headers(
     user_id: int, role: UserRole, zone_id: int | None, settings: Settings
 ) -> dict[str, str]:
     token = issue_token(
-        user_id=user_id,
-        role=role,
-        zone_id=zone_id,
-        secret=settings.jwt_secret,
+        User(
+            id=user_id,
+            name="Test",
+            email="t@example.test",
+            role=role,
+            zone_id=zone_id,
+            password_hash="x",
+        ),
+        settings=settings,
     )
     return {"Authorization": f"Bearer {token}"}
 
