@@ -31,6 +31,23 @@ hidden or softened.
 - Not done by AI: no AWS account was used, no deployment was performed, no live SMS or
   email was sent, and no secret was created or committed.
 
+## Entry 2 - 2026-12-11 - P1 completion (#14, #15) and Revision 2 [DLQ] alignment
+
+- Scope: development-only seed (`backend/app/seed.py`, `backend/tests/test_seed.py`),
+  frontend login screen and `sessionStorage` auth context (`LoginPage.jsx`,
+  `AuthContext.jsx`, `storage.js`, `tokens.css`, `login.test.jsx`), Revision 2 `[DLQ]`
+  P0 config backfill (`.env.example`, `config.py`, `test_config_guard.py`), and
+  cross-document alignment (`ADR-019`, `06_ACCEPTANCE_CRITERIA.md`,
+  `P4_fanout_ack_response.md`, `P1-report.md`, `16_PROJECT_STATE.md`, `README.md`).
+- Human decisions in this period: confirmed `"operator"`-only access for dead-letter
+  inspection/redrive (no new `admin` role), confirmed `ADR-019` numbering to avoid
+  colliding with `ADR-007` in `context/13_DECISIONS.md`, and directed alignment with the
+  Revision 2 DLQ implementation plan.
+- Verification: `backend/.venv/Scripts/ruff.exe check backend/app backend/tests` passed
+  (`All checks passed!`). GitHub Actions CI passed on PR #77 (`58 passed, 2 warnings in
+  7.72s`, `RESULT: PASSED`) and PR #78 (`Test Files 2 passed (2)`, `Tests 7 passed (7)`,
+  `✓ built in 1.77s`, `58 passed, 2 warnings in 11.89s`, `RESULT: PASSED`).
+
 ## What the team should know
 
 - The agent cannot see the judges' environment. Docker results were produced on the

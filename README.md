@@ -19,8 +19,9 @@ Entry for AWS Archathon 2026, Problem Statement 4: Campus Emergency Alert Hub
 
 ## Status
 
-Phase P0 (foundation and Docker skeleton) is complete; later phases are landing issue by
-issue. See `docs/phase-reports/` for the evidence recorded at each gate.
+Phases P0 (foundation and Docker skeleton) and P1 (identity, RBAC, development seed, and
+login UI) are complete; later phases are landing issue by issue. See
+`docs/phase-reports/` for the evidence recorded at each gate.
 
 ## Quick start (Docker)
 
@@ -95,21 +96,22 @@ If `make` is not available: `docker compose down -v && docker compose up --build
 
 ## Demo accounts
 
-Accounts are created by the development seed, never by self-registration. The final
-names and zones are fixed in P1 and listed here once the seed exists.
+Accounts are created by the development seed (`python -m app.seed`, refuses unless
+`APP_ENV=development`), never by self-registration. Zones (`Hostel A`, `Academic Block`,
+`Library`, `Canteen`, `Sports Ground`) are illustrative until confirmed (ADR-005).
 
-| Role | Email | Password |
-|---|---|---|
-| Student | seeded in P1 | `SEED_PASSWORD` from `.env` (random and printed once if empty) |
-| Staff | seeded in P1 | same |
-| Operator | seeded in P1 | same |
+| Role | Email | Zone | Password |
+|---|---|---|---|
+| Student | `student@campusguard.local` | Hostel A | `SEED_PASSWORD` from `.env` (random and printed once if empty) |
+| Staff | `staff@campusguard.local` | Hostel A | same |
+| Operator | `operator@campusguard.local` | Campus-wide (`None`) | same |
 
 ## Documentation
 
 - `docs/architecture.md` - in-repo copy of the layers, permissions, data model, API
   surface and ports (source: `context/04_ARCHITECTURE.md`).
 - `docs/adr/ADR-001-stack.md` - the frozen stack and packaging decision.
-- `docs/decisions.md` - the project decision log (ADR-011 to ADR-018 at P0).
+- `docs/decisions.md` - the project decision log (ADR-011 to ADR-019).
 - `docs/design/DESIGN.md` - visual source of truth for the frontend.
 - `docs/phase-reports/` - one report per phase with command summary lines.
 - `docs/AI_ASSISTANCE.md` - the AI assistance record required by G14.
