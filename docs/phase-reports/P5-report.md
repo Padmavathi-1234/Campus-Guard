@@ -1,6 +1,6 @@
 # P5 phase report
 
-Status: **Frontend MVP complete on top of `p4-complete` (`c8b3e23`); Vitest / Vite build / ESLint / browser walkthrough pending GitHub Actions CI.**
+Status: **Complete (#35–#47); GitHub Actions CI green on PR #102 (`48830867650`) and three-role browser walkthrough confirmed by user.**
 
 ## Scope covered
 
@@ -25,15 +25,16 @@ Built on top of P4's `api/endpoints.js`, `ActiveAlerts.jsx`, `ActiveAlertsOps.js
 | Check | Result | Notes |
 |---|---|---|
 | Python G10 banned-terms scan across `frontend/src` | `PASS` (exit `0`) | Checked all `.js`/`.jsx` files in `frontend/src` |
-| `vitest run` / `vite build` / `eslint` | Pending CI | Node.js is not installed in this Windows host environment; runs in GitHub Actions CI |
-| Browser walkthrough (`AC-CORE-2`) | Pending | Runs in Docker / browser verification |
+| GitHub Actions CI (`PR #102`, run `48830867650`) | `PASS` | `Guardrail script (G7, G8, G9)`, `Backend tests`, and `Frontend tests and build` all passed |
+| Browser walkthrough (`AC-CORE-2`, `#47`) | `PASS` | Three-role walkthrough (Student, Staff, Operator) verified in live browser session |
 
 ## Acceptance criteria status (P5)
 
 | ID | Status | Evidence |
 |---|---|---|
-| AC-UI-1 | Pending CI | Role routing, `RequireRole`, `Layout`, and all MVP screens implemented |
-| AC-UI-2 | PASS (P4) / Pending CI | `alertComposer.test.jsx`, `ackButton.test.jsx` |
-| AC-UI-3 | Pending CI | `ErrorBanner`, `DeadLetters` `409`/error handling, `ackButton.test.jsx`, `deadLetters.test.jsx` |
-| AC-UI-4 | Pending CI | `SeverityBadge`, labelled inputs, `guards.test.jsx` (G10) |
-| AC-DLQ-3 / AC-DLQ-4 (UI) | Pending CI | `DeadLetters.jsx`, `DeliveryHealthBadge.jsx`, `deadLetters.test.jsx` |
+| AC-UI-1 | PASS | Role routing, `RequireRole`, `Layout`, and all MVP screens verified in CI and browser |
+| AC-UI-2 | PASS | `alertComposer.test.jsx`, `ackButton.test.jsx`, and browser walkthrough |
+| AC-UI-3 | PASS | `ErrorBanner`, `DeadLetters` `409`/error handling, `ackButton.test.jsx`, `deadLetters.test.jsx` |
+| AC-UI-4 | PASS | `SeverityBadge`, labelled inputs, `guards.test.jsx` (G10) |
+| AC-CORE-2 | PASS | Three-role walkthrough completed (`#47` closed) |
+| AC-DLQ-3 / AC-DLQ-4 (UI) | PASS | `DeadLetters.jsx`, `DeliveryHealthBadge.jsx`, `deadLetters.test.jsx` |

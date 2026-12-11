@@ -1,13 +1,13 @@
 # 16. Project state (live status, updated by the agent every session)
 
 ## Current phase
-P4 complete (`p4-complete`); P5 (Frontend MVP, issues #35–#47) implemented on top of `p4-complete` and pending GitHub Actions CI verification. Ready for CI/browser walkthrough and P6/P7.
+P5 complete (#35–#47 closed). Ready to proceed to P6 (if unblocked) or P7 (Hardening, Docker final, demo).
 
 ## Current work
-Completed P5 Frontend MVP on top of `p4-complete` (`c8b3e23`): `RequireRole.jsx`, `Layout.jsx`, `ErrorBanner.jsx`, `EmptyState.jsx`, `DeliveryHealthBadge.jsx`, `AuditView.jsx`, `DeadLetters.jsx`, updated `Queue.jsx`, `ResponseView.jsx`, `StudentHome.jsx`, `StaffHome.jsx`, `OperatorHome.jsx`, `App.jsx`, Vitest suites (`guards.test.jsx`, `deadLetters.test.jsx`, `auditView.test.jsx`), and `docs/phase-reports/P5-report.md`.
+Closed out P5 Frontend MVP (`PR #102` merged to `main` `d36893b`, CI run `48830867650` green, `#35`–`#47` closed, `P5-report.md` updated).
 
 ## Last session summary
-2026-12-11: Fast-forwarded `main` to `origin/main` (`p4-complete`, `c8b3e23`), reconciled and completed P5 Frontend MVP against P4 backend contracts, verified G10 banned-terms scan (`PASS`), and updated `P5-report.md`, `16_PROJECT_STATE.md`, and `docs/AI_ASSISTANCE.md`. Vitest/build/ESLint await GitHub Actions CI (Node.js not installed locally).
+2026-12-11: Completed P5 Frontend MVP (`PR #102` merged to `main`, CI green), added live alert polling, operator resolve/reactivate, and staff/operator account registration (`test_users.py`, `registerAccount.test.jsx`), verified three-role browser walkthrough (`#47`), and closed all P5 issues (`#35`–`#47`).
 
 ## Phase status
 
@@ -18,7 +18,7 @@ Completed P5 Frontend MVP on top of `p4-complete` (`c8b3e23`): `RequireRole.jsx`
 | P2 Incident intake and verification queue | Complete (#16–#20) | MET | docs/phase-reports/P2-report.md |
 | P3 Decisions and alert creation | Complete (#21–#25) | MET | docs/phase-reports/P3-report.md |
 | P4 Fan-out, acknowledgement, response and retry/DLQ | Complete (#26–#34 + P4b [DLQ]) | MET | docs/phase-reports/P4-report.md |
-| P5 Frontend MVP | Implemented (pending CI) | NOT MET | docs/phase-reports/P5-report.md |
+| P5 Frontend MVP | Complete (#35–#47) | MET | docs/phase-reports/P5-report.md |
 | P6 Stretch | Blocked on OQ-006 | NOT MET | docs/phase-reports/P6-report.md |
 | P7 Hardening, Docker final, demo | Not started | NOT MET | docs/phase-reports/P7-report.md |
 | P8 AWS blueprint (documentation) | Not started | NOT MET | docs/phase-reports/P8-report.md |
@@ -37,9 +37,9 @@ Completed P5 Frontend MVP on top of `p4-complete` (`c8b3e23`): `RequireRole.jsx`
 - `AC-ACK-1`, `AC-ACK-2`, `AC-ACK-3`: PASS (`test_alerts_flow.py`, `test_acks.py`, `ackButton.test.jsx`).
 - `AC-OPS-1`, `AC-OPS-2`: PASS (`test_responses.py`, `test_alerts_flow.py`, `operatorAlerts.test.jsx`).
 - `AC-DLQ-1`, `AC-DLQ-2`, `AC-DLQ-3`, `AC-DLQ-4`: PASS (`test_delivery_retry.py`, `test_dead_letters.py`, `test_delivery_faults.py`, `test_responses.py`).
-- `AC-UI-2` (partial `AlertComposer` & `Acknowledge`): PASS (`alertComposer.test.jsx`, `ackButton.test.jsx`).
+- `AC-CORE-2`, `AC-UI-1`, `AC-UI-2`, `AC-UI-3`, `AC-UI-4`: PASS (CI run `48830867650` + `#47` browser walkthrough).
 - `AC-DOCKER-4` (partial `test_seed.py`): PASS (`test_seed.py`); Docker smoke check scheduled in P7.
-- All remaining criteria (`AC-CORE-2`, `AC-UI-1`, `AC-UI-3`, `AC-UI-4`, `AC-STR-*`, `AC-DLQ-5`, `AC-AWS-*`, `AC-PRES-*`): PENDING.
+- All remaining criteria (`AC-STR-*`, `AC-DLQ-5`, `AC-AWS-*`, `AC-PRES-*`): PENDING.
 
 ## Guardrail status
 Last `make guardrails` result: `RESULT: PASSED` (local + CI run `48759329569`).
