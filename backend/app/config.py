@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     retry_worker_enabled: bool = False
     retry_worker_interval_seconds: float = Field(default=10.0, gt=0)
     fault_injection_enabled: bool = False
+    login_rate_limit_max_attempts: int = Field(default=10, ge=1)
+    login_rate_limit_window_seconds: float = Field(default=60.0, gt=0)
 
     @model_validator(mode="after")
     def _guard_production_secret(self) -> Settings:

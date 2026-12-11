@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Protocol, runtime_checkable
@@ -27,6 +28,11 @@ from app.services import audit
 logger = logging.getLogger(__name__)
 
 DELIVERY_ERROR_MAX_LENGTH = 500
+_SECRET_PAIR_RE = re.compile(
+    r"(?i)\b(password|secret|jwt_secret|token|api_key|authorization)\s*[:=]\s*\S+"
+)
+_BEARER_RE = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._\-]+")
+_TRACEBACK_RE = re.compile(r"(?is)\btraceback\s*\(most recent call last\).*")
 
 
 @runtime_checkable
@@ -45,7 +51,10 @@ def sanitize_delivery_error(exc: Exception | str) -> str:
     """Return a short single-line error message with no stack trace or secrets."""
 
     raw = str(exc) if isinstance(exc, Exception) else exc
-    cleaned = " ".join(raw.split())
+    cleaned = _TRACEBACK_RE.sub("", raw)
+    cleaned = _BEARER_RE.sub("Bearer [REDACTED]", cleaned)
+    cleaned = _SECRET_PAIR_RE.sub(r"\1=[REDACTED]", cleaned)
+    cleaned = " ".join(cleaned.split())
     if not cleaned:
         cleaned = type(exc).__name__ if isinstance(exc, Exception) else "Delivery failed."
     return cleaned[:DELIVERY_ERROR_MAX_LENGTH]

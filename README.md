@@ -14,14 +14,17 @@ Entry for AWS Archathon 2026, Problem Statement 4: Campus Emergency Alert Hub
 - The local MVP runs without any cloud account and **does not call AWS**.
 - Alerts are **in-app only**. SMS, email and push are interfaces with stub
   implementations and are not delivered.
-- The AWS architecture in `docs/aws/` (added in P6) is **PROPOSED** and is not deployed.
+- The AWS architecture in `docs/aws/` (documented in P8) is **PROPOSED** and is not deployed.
 - No statistic, saving or safety guarantee is claimed anywhere in this repository.
 
 ## Status
 
-Phases P0 (foundation and Docker skeleton) and P1 (identity, RBAC, development seed, and
-login UI) are complete; later phases are landing issue by issue. See
-`docs/phase-reports/` for the evidence recorded at each gate.
+Phases P0 (foundation and Docker skeleton), P1 (identity and RBAC), P2 (incident intake
+and queue), P3 (verification decisions and alert creation), P4 (fan-out, acknowledgement,
+response summary, and delivery retry/DLQ), P5 (frontend MVP), and P6 (stretch features
+#48–#51 and login-page student self-registration) are complete; P7 (hardening, developer
+scripts, and demo verification) is implemented and verified locally (Docker host checks
+pending). See `docs/phase-reports/` for the evidence recorded at each gate.
 
 ## Quick start (Docker)
 
@@ -75,6 +78,10 @@ Vite serves http://localhost:5173 and proxies `/api` to `http://127.0.0.1:8000`.
 | Lint | `make lint` (ruff + eslint) |
 | Guardrails G7/G8/G9 | `bash scripts/check_guardrails.sh` |
 | Smoke checks against the running stack | `bash scripts/smoke.sh` |
+| Offline internal-network check | `make offline-check` (`bash scripts/offline_check.sh`) |
+| Production seed & config guard check | `make seed-check` (`bash scripts/seed_check.sh`) |
+| DLQ fault-injection & restart check | `make fault-check` (`bash scripts/fault_inject_check.sh`) |
+| API walkthrough fallback | `make demo-api` (`bash scripts/demo_api.sh`) |
 | CI gate | GitHub Actions on every pull request |
 
 `make test` runs the backend suite in the compose `tools` profile and the frontend suite
@@ -110,12 +117,13 @@ Accounts are created by the development seed (`python -m app.seed`, refuses unle
 
 - `docs/architecture.md` - in-repo copy of the layers, permissions, data model, API
   surface and ports (source: `context/04_ARCHITECTURE.md`).
+- `docs/demo-script.md` - 5-minute three-role and DLQ demo walkthrough.
 - `docs/adr/ADR-001-stack.md` - the frozen stack and packaging decision.
 - `docs/decisions.md` - the project decision log (ADR-011 to ADR-019).
 - `docs/design/DESIGN.md` - visual source of truth for the frontend.
 - `docs/phase-reports/` - one report per phase with command summary lines.
 - `docs/AI_ASSISTANCE.md` - the AI assistance record required by G14.
-- `docs/aws/` - PROPOSED AWS architecture (documentation only, added in P6).
+- `docs/aws/` - PROPOSED AWS architecture (documentation only, scheduled in P8).
 - `context/` - project context, guardrails, implementation plan, acceptance criteria and
   phase task lists (source material).
 

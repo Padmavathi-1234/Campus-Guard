@@ -110,6 +110,24 @@ hidden or softened.
   in 36.48s`), `vitest run --run` (`Test Files 11 passed (11)`, `Tests 46 passed (46)`),
   `eslint .` (`0 errors, 1 warning`), and `vite build` (`✓ built in 2.00s`).
 
+## Entry 8 - 2026-12-12 - P7 Hardening, developer scripts, and demo verification (#52-#57)
+
+- Scope: Login rate limiter (`backend/app/services/rate_limit.py`, `routers/auth.py`),
+  error-code and header hardening (`errors.py`), secret/traceback redaction in
+  `sanitize_delivery_error` (`services/notifications.py`), Docker Compose
+  `no-new-privileges:true` hardening, developer/verification scripts (`scripts/dev.sh`,
+  `reset_db.sh`, `seed_check.sh`, `offline_check.sh`, `fault_inject_check.sh`,
+  `demo_api.sh`), `Makefile` targets, `docs/demo-script.md`, `README.md` status
+  alignment, `backend/tests/test_p7_hardening.py` (including P6 route RBAC sweep), and
+  `P7-report.md`.
+- AI output: Backend hardening, tests, scripts, demo script, and phase report.
+- Verification: `190 passed` (`pytest`), `ruff check` (`All checks passed!`),
+  `scripts/check_guardrails.sh` (`RESULT: PASSED`), `scripts/seed_check.sh --local`
+  (`RESULT: PASSED`), `scripts/demo_api.sh` against a freshly migrated/seeded local
+  `uvicorn` DB (`RESULT: PASSED`), and G10 `frontend/src` scan (`PASSED`). Docker
+  Compose runtime checks (`AC-DOCKER-1..3`, `AC-OPS-3`) remain pending on a Docker
+  host.
+
 ## What the team should know
 
 - The agent cannot see the judges' environment. Docker results were produced on the

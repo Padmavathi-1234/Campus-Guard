@@ -13,6 +13,8 @@ services:
       DATABASE_URL: sqlite:////data/campusguard.db
     volumes:
       - campusguard-data:/data
+    security_opt:
+      - no-new-privileges:true
     # No published ports: the backend is reachable only through the frontend proxy.
     restart: unless-stopped
     # Healthcheck is defined in backend/Dockerfile.
@@ -28,6 +30,8 @@ services:
     # ADR-016: the unprivileged nginx image listens on 8080.
     ports:
       - "8080:8080"
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
     # Healthcheck is defined in frontend/Dockerfile.
 
