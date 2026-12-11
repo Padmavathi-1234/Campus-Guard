@@ -7,7 +7,7 @@ alert listing with fan-out and zone scoping.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -40,10 +40,16 @@ def _to_summary(alert: Alert) -> AlertSummary:
 @router.post("", response_model=AlertSummary, status_code=201)
 def create_alert(
     body: AlertCreate,
+    request: Request,
     operator: User = Depends(_OPERATOR_ONLY),
     db: Session = Depends(get_db),
 ) -> AlertSummary:
-    alert = alerts_service.create_alert(db, operator, body)
+    alert = alerts_service.create_alert(
+        db,
+        operator,
+        body,
+        settings=request.app.state.settings,
+    )
     return _to_summary(alert)
 
 
