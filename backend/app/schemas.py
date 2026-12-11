@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.models import (
     AlertStatus,
     DecisionOutcome,
+    DeliveryChannel,
     IncidentStatus,
     IncidentType,
     Severity,
@@ -206,3 +207,19 @@ class AuditLogSummary(BaseModel):
     entity_id: str | None
     meta_json: dict[str, Any]
     created_at: datetime
+
+
+class DeadLetterSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    delivery_id: int
+    alert_id: int
+    alert_type: IncidentType | None = None
+    user_id: int
+    user_name: str | None = None
+    channel: DeliveryChannel
+    final_error: str
+    attempt_count: int
+    created_at: datetime
+    redriven_at: datetime | None = None

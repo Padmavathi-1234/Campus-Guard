@@ -15,8 +15,6 @@ from app.models import (
     Alert,
     AlertStatus,
     AlertUpdate,
-    Delivery,
-    DeliveryStatus,
     Incident,
     IncidentStatus,
     Severity,
@@ -26,6 +24,7 @@ from app.models import (
 )
 from app.schemas import AlertCreate
 from app.services import audit
+from app.services.dead_letters import cancel_deliveries_for_alert
 from app.services.notifications import (
     InAppNotifier,
     NotificationPort,
@@ -272,26 +271,7 @@ def update_status(
     )
 
     if status is AlertStatus.RESOLVED:
-        in_flight = list(
-            db.scalars(
-                select(Delivery).where(
-                    Delivery.alert_id == alert.id,
-                    Delivery.status.in_((DeliveryStatus.PENDING, DeliveryStatus.FAILED)),
-                )
-            )
-        )
-        for delivery in in_flight:
-            delivery.status = DeliveryStatus.CANCELLED
-            delivery.next_attempt_at = None
-        if in_flight:
-            audit.record(
-                db,
-                action="delivery.cancelled_on_resolve",
-                actor_id=operator.id,
-                entity="alert",
-                entity_id=alert.id,
-                meta={"cancelled_count": len(in_flight)},
-            )
+        cancel_deliveries_for_alert(db, alert_id=alert.id, actor_id=operator.id)
 
     db.commit()
     loaded = db.scalar(
