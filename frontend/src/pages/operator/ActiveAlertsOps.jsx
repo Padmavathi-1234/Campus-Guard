@@ -137,9 +137,16 @@ export default function ActiveAlertsOps({
 
   return (
     <section className="card space-y-4" aria-labelledby="operator-alerts-heading">
-      <h2 id="operator-alerts-heading" className="text-[22px] font-bold leading-[1.25] text-text">
-        Operator alerts
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="operator-alerts-heading" className="text-[22px] font-bold leading-[1.25] text-text">
+          Operator alerts
+        </h2>
+        {token && providedAlerts === null && (
+          <button type="button" onClick={loadAlerts} className="btn btn--secondary text-xs">
+            Refresh
+          </button>
+        )}
+      </div>
 
       {loading && (
         <p role="status" className="text-sm text-text-muted">

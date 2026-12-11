@@ -45,18 +45,40 @@ export default function ActiveAlerts({ token, alerts: providedAlerts = null }) {
   )
   const [loading, setLoading] = useState(providedAlerts === null && Boolean(token))
   const [loadError, setLoadError] = useState('')
+  const [newAlertNotice, setNewAlertNotice] = useState('')
   const [ackStates, setAckStates] = useState({})
   const inFlightRef = useRef(new Set())
+  const seenIdsRef = useRef(null)
 
-  const loadAlerts = useCallback(() => {
-    if (!token || providedAlerts !== null) return
-    setLoading(true)
-    setLoadError('')
-    getActiveAlerts(token)
-      .then((list) => setAlerts(Array.isArray(list) ? sortAlerts(list) : []))
-      .catch((err) => setLoadError(err?.message || 'Could not load active alerts.'))
-      .finally(() => setLoading(false))
-  }, [providedAlerts, token])
+  const loadAlerts = useCallback(
+    ({ silent = false } = {}) => {
+      if (!token || providedAlerts !== null) return
+      if (!silent) setLoading(true)
+      setLoadError('')
+      getActiveAlerts(token)
+        .then((list) => {
+          const next = Array.isArray(list) ? sortAlerts(list) : []
+          const nextIds = new Set(next.map((item) => item.id))
+          if (seenIdsRef.current !== null) {
+            const hasNew = next.some((item) => !seenIdsRef.current.has(item.id))
+            if (hasNew) {
+              setNewAlertNotice('New in-app alert received.')
+            }
+          }
+          seenIdsRef.current = nextIds
+          setAlerts(next)
+        })
+        .catch((err) => {
+          if (!silent) {
+            setLoadError(err?.message || 'Could not load active alerts.')
+          }
+        })
+        .finally(() => {
+          if (!silent) setLoading(false)
+        })
+    },
+    [providedAlerts, token],
+  )
 
   useEffect(() => {
     if (providedAlerts !== null) {
@@ -64,8 +86,23 @@ export default function ActiveAlerts({ token, alerts: providedAlerts = null }) {
       setLoading(false)
       return
     }
-    loadAlerts()
-  }, [providedAlerts, loadAlerts])
+    loadAlerts({ silent: false })
+    if (!token) return undefined
+
+    const intervalId = window.setInterval(() => {
+      loadAlerts({ silent: true })
+    }, 4000)
+
+    const handleFocus = () => {
+      loadAlerts({ silent: true })
+    }
+    window.addEventListener('focus', handleFocus)
+
+    return () => {
+      window.clearInterval(intervalId)
+      window.removeEventListener('focus', handleFocus)
+    }
+  }, [providedAlerts, token, loadAlerts])
 
   async function handleAcknowledge(alertId) {
     if (inFlightRef.current.has(alertId)) return
@@ -108,14 +145,38 @@ export default function ActiveAlerts({ token, alerts: providedAlerts = null }) {
 
   return (
     <section className="card space-y-4" aria-labelledby="active-alerts-heading">
-      <div className="space-y-1">
-        <h2 id="active-alerts-heading" className="text-[22px] font-bold leading-[1.25] text-text">
-          Active alerts
-        </h2>
-        <p className="text-sm text-text-muted">
-          Shown in this app to people in your zone and to campus-wide alerts.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="space-y-1">
+          <h2 id="active-alerts-heading" className="text-[22px] font-bold leading-[1.25] text-text">
+            Active alerts
+          </h2>
+          <p className="text-sm text-text-muted">
+            Shown in this app to people in your zone and to campus-wide alerts.
+          </p>
+        </div>
+        {token && providedAlerts === null && (
+          <button
+            type="button"
+            onClick={() => loadAlerts({ silent: false })}
+            className="btn btn--secondary text-xs"
+          >
+            Refresh
+          </button>
+        )}
       </div>
+
+      {newAlertNotice && (
+        <div role="status" className="feedback--info flex items-center justify-between gap-2 text-sm">
+          <span>{newAlertNotice}</span>
+          <button
+            type="button"
+            onClick={() => setNewAlertNotice('')}
+            className="text-xs underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {loading && (
         <p role="status" className="text-sm text-text-muted">

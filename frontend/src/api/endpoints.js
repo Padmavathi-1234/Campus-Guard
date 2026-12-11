@@ -59,3 +59,23 @@ export function redriveDeadLetter(deadLetterId, token) {
     token,
   })
 }
+
+export function getUsers(token) {
+  return request('/users', { token })
+}
+
+export function createUser(payload, token) {
+  return request('/users', {
+    method: 'POST',
+    body: payload,
+    token,
+  })
+}
+
+export function updateUserRole(userId, payload, token) {
+  return request(`/users/${userId}/role`, {
+    method: 'PATCH',
+    body: payload,
+    token,
+  })
+}

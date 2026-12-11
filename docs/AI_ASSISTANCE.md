@@ -83,6 +83,19 @@ hidden or softened.
   #90–#99 and `main` run `48759329569` (`158 passed`, Vitest `25 passed`, Vite
   `✓ built in 1.47s`, `RESULT: PASSED`).
 
+## Entry 6 - 2026-12-11 - P5 Frontend MVP (on top of p4-complete)
+
+- Scope: P5 frontend shell, role guards, operator audit and dead-letter screens,
+  delivery health badge, and Vitest suites (`RequireRole.jsx`, `Layout.jsx`,
+  `ErrorBanner.jsx`, `EmptyState.jsx`, `DeliveryHealthBadge.jsx`, `AuditView.jsx`,
+  `DeadLetters.jsx`, updated `Queue.jsx`, `ResponseView.jsx`, `StudentHome.jsx`,
+  `StaffHome.jsx`, `OperatorHome.jsx`, `App.jsx`, `guards.test.jsx`,
+  `deadLetters.test.jsx`, `auditView.test.jsx`, `P5-report.md`).
+- AI output: React components, route guards, Vitest tests, and phase report.
+- Verification: Python G10 banned-terms scan across `frontend/src` passed (`PASS`);
+  Vitest, Vite build, and ESLint remain to be verified in GitHub Actions CI (Node.js
+  is not installed locally).
+
 ## What the team should know
 
 - The agent cannot see the judges' environment. Docker results were produced on the
