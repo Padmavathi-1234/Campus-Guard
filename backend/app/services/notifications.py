@@ -154,6 +154,25 @@ def _park_dead_letter(
 ) -> DeadLetter:
     existing = db.scalar(select(DeadLetter).where(DeadLetter.delivery_id == delivery.id))
     if existing is not None:
+        if existing.redriven_at is None:
+            return existing
+        existing.redriven_at = None
+        existing.final_error = error_message
+        existing.attempt_count = delivery.attempt_count
+        db.flush()
+        audit.record(
+            db,
+            action="delivery.dead_letter",
+            actor_id=None,
+            entity="dead_letter",
+            entity_id=existing.id,
+            meta={
+                "delivery_id": delivery.id,
+                "alert_id": delivery.alert_id,
+                "user_id": delivery.user_id,
+                "attempt_count": delivery.attempt_count,
+            },
+        )
         return existing
 
     dead_letter = DeadLetter(

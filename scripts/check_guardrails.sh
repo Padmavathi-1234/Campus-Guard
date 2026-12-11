@@ -69,6 +69,15 @@ else
     pass "G9: no AWS access key pattern in tracked files"
 fi
 
+# --- G2 / P4b-T05: retry and dead_letters must never import incident or decision code ---
+GATE_PATTERN='^[[:space:]]*(from|import)[[:space:]]+(app\.services\.(incidents|alerts)|.*Decision|.*Incident)'
+if grep -rnE "${GATE_PATTERN}" backend/app/services/retry.py backend/app/services/dead_letters.py >/dev/null 2>&1; then
+    fail_rule "G2/P4b-T05: retry.py or dead_letters.py imports incident/decision creation code"
+    grep -rnE "${GATE_PATTERN}" backend/app/services/retry.py backend/app/services/dead_letters.py >&2 || true
+else
+    pass "G2/P4b-T05: retry.py and dead_letters.py never import incident/decision code"
+fi
+
 echo "== guardrail checks complete =="
 if [ "${fail}" -ne 0 ]; then
     echo "RESULT: FAILED" >&2

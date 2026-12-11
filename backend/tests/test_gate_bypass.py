@@ -40,6 +40,7 @@ KNOWN_NON_ALERT_WRITE_ROUTES: set[tuple[str, str]] = {
     ("POST", "/alerts/{alert_id}/acknowledge"),
     ("POST", "/alerts/{alert_id}/updates"),
     ("PATCH", "/alerts/{alert_id}/status"),
+    ("POST", "/dead-letters/{dead_letter_id}/redrive"),
 }
 
 MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
