@@ -2,15 +2,25 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Alert, User, UserRole
+from app.models import Alert, AlertStatus, User, UserRole
 from app.rbac import current_user, require_roles
-from app.schemas import AcknowledgementSummary, ActiveAlertSummary, AlertCreate, AlertSummary
+from app.schemas import (
+    AcknowledgementSummary,
+    ActiveAlertSummary,
+    AlertCreate,
+    AlertResponseSummary,
+    AlertStatusUpdate,
+    AlertSummary,
+    AlertUpdateCreate,
+    AlertUpdateSummary,
+)
 from app.services import acks as acks_service
 from app.services import alerts as alerts_service
+from app.services import responses as responses_service
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -80,3 +90,46 @@ def acknowledge_alert(
 ) -> AcknowledgementSummary:
     ack, _ = acks_service.acknowledge(db, user, alert_id)
     return AcknowledgementSummary.model_validate(ack)
+
+
+@router.get("", response_model=list[AlertSummary])
+def list_alerts(
+    status: AlertStatus | None = Query(default=None),
+    _: User = Depends(_OPERATOR_ONLY),
+    db: Session = Depends(get_db),
+) -> list[AlertSummary]:
+    return [
+        _to_summary(alert)
+        for alert in alerts_service.list_alerts_for_operator(db, status=status)
+    ]
+
+
+@router.post("/{alert_id}/updates", response_model=AlertUpdateSummary, status_code=201)
+def post_alert_update(
+    alert_id: int,
+    body: AlertUpdateCreate,
+    operator: User = Depends(_OPERATOR_ONLY),
+    db: Session = Depends(get_db),
+) -> AlertUpdateSummary:
+    update = alerts_service.add_update(db, operator, alert_id, body.message)
+    return AlertUpdateSummary.model_validate(update)
+
+
+@router.patch("/{alert_id}/status", response_model=AlertSummary)
+def patch_alert_status(
+    alert_id: int,
+    body: AlertStatusUpdate,
+    operator: User = Depends(_OPERATOR_ONLY),
+    db: Session = Depends(get_db),
+) -> AlertSummary:
+    alert = alerts_service.update_status(db, operator, alert_id, body.status)
+    return _to_summary(alert)
+
+
+@router.get("/{alert_id}/responses", response_model=AlertResponseSummary)
+def get_alert_responses(
+    alert_id: int,
+    operator: User = Depends(_OPERATOR_ONLY),
+    db: Session = Depends(get_db),
+) -> AlertResponseSummary:
+    return responses_service.get_responses(db, operator, alert_id)

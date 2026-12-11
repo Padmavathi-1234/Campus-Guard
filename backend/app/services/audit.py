@@ -9,9 +9,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import AuditLog
+from app.models import AuditLog, User
 
 
 def record(
@@ -35,3 +36,26 @@ def record(
     db.add(entry)
     db.flush()
     return entry
+
+
+def list_audit_logs(
+    db: Session,
+    *,
+    entity: str | None = None,
+    action: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[tuple[AuditLog, str | None]]:
+    """Return newest-first audit rows with optional entity/action filters."""
+
+    statement = (
+        select(AuditLog, User.name)
+        .outerjoin(User, AuditLog.actor_id == User.id)
+        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+    )
+    if entity is not None:
+        statement = statement.where(AuditLog.entity == entity)
+    if action is not None:
+        statement = statement.where(AuditLog.action == action)
+    statement = statement.offset(offset).limit(limit)
+    return list(db.execute(statement).all())
