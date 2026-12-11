@@ -9,11 +9,20 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from app.models import Incident, IncidentStatus, User, UserRole, Zone
+from app.models import (
+    Decision,
+    DecisionOutcome,
+    Incident,
+    IncidentStatus,
+    User,
+    UserRole,
+    Zone,
+)
 from app.rbac import scope_zone
-from app.schemas import IncidentCreate
+from app.schemas import DecisionCreate, IncidentCreate
 from app.services import audit
 
 
@@ -103,3 +112,63 @@ def get_visible_incident(db: Session, user: User, incident_id: int) -> Incident:
     if user.role is not UserRole.OPERATOR and incident.reporter_id != user.id:
         raise HTTPException(status_code=404, detail="Incident not found.")
     return incident
+
+
+def record_decision(
+    db: Session, operator: User, incident_id: int, payload: DecisionCreate
+) -> tuple[Decision, Incident]:
+    """Approve or reject a pending incident and record an audit row in one transaction."""
+
+    if operator.role is not UserRole.OPERATOR:
+        raise HTTPException(
+            status_code=403,
+            detail="You do not have permission to perform this action.",
+        )
+
+    incident = db.get(Incident, incident_id)
+    if incident is None:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+
+    if incident.status is not IncidentStatus.PENDING:
+        raise HTTPException(
+            status_code=409,
+            detail="Only pending incidents can be decided.",
+        )
+
+    decision_row = Decision(
+        incident_id=incident.id,
+        operator_id=operator.id,
+        decision=payload.decision,
+        note=payload.note,
+    )
+    incident.status = (
+        IncidentStatus.APPROVED
+        if payload.decision is DecisionOutcome.APPROVED
+        else IncidentStatus.REJECTED
+    )
+    db.add(decision_row)
+
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Only pending incidents can be decided.",
+        ) from exc
+
+    audit.record(
+        db,
+        action="incident.decision",
+        actor_id=operator.id,
+        entity="incident",
+        entity_id=incident.id,
+        meta={
+            "decision": payload.decision.value,
+            "decision_id": decision_row.id,
+        },
+    )
+    db.commit()
+    db.refresh(decision_row)
+    db.refresh(incident)
+    return decision_row, incident

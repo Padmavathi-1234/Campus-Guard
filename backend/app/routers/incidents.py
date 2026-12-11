@@ -8,7 +8,13 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Incident, IncidentStatus, User, UserRole
 from app.rbac import current_user, require_roles
-from app.schemas import IncidentCreate, IncidentSummary, OperatorIncidentSummary
+from app.schemas import (
+    DecisionCreate,
+    DecisionSummary,
+    IncidentCreate,
+    IncidentSummary,
+    OperatorIncidentSummary,
+)
 from app.services import incidents as incidents_service
 
 router = APIRouter(prefix="/incidents", tags=["incidents"])
@@ -92,3 +98,24 @@ def read_incident(
     if user.role is UserRole.OPERATOR:
         return _to_operator_summary(incident)
     return _to_summary(incident)
+
+
+@router.post("/{incident_id}/decision", response_model=DecisionSummary)
+def decide_incident(
+    incident_id: int,
+    body: DecisionCreate,
+    operator: User = Depends(_OPERATOR_ONLY),
+    db: Session = Depends(get_db),
+) -> DecisionSummary:
+    decision_row, incident = incidents_service.record_decision(
+        db, operator, incident_id, body
+    )
+    return DecisionSummary(
+        id=decision_row.id,
+        incident_id=decision_row.incident_id,
+        operator_id=decision_row.operator_id,
+        decision=decision_row.decision,
+        note=decision_row.note,
+        status=incident.status,
+        created_at=decision_row.created_at,
+    )
