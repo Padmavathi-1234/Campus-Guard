@@ -68,6 +68,21 @@ hidden or softened.
   passed on PR #80 (`#25`), PR #86 (`#21`), PR #87 (`#22`), PR #88 (`#23`), and runs
   on PR for `#24` (`test_gate_bypass.py`) before merge.
 
+## Entry 5 - 2026-12-11 - P4 Fan-out, acknowledgement, response and retry/DLQ (#26-#34, P4b)
+
+- Scope: P4a issues #26 through #34 and P4b [DLQ] (`Delivery`, `Acknowledgement`,
+  `AlertUpdate`, `DeadLetter`, `0005_deliveries_acks_updates` migration,
+  `services/notifications.py`, `ports_stubs.py`, `acks.py`, `responses.py`, `retry.py`,
+  `dead_letters.py`, `routers/audit.py`, `routers/dead_letters.py`, `ActiveAlerts`,
+  `ActiveAlertsOps`, `ResponseView`, `api/endpoints.js`, backend and Vitest tests,
+  `P4-report.md`).
+- AI output: models, migration, schemas, services, routers, frontend components,
+  guardrail additions, tests, and phase report.
+- Verification: `158 passed` and `ruff check` (`All checks passed!`) locally;
+  `scripts/check_guardrails.sh` (`RESULT: PASSED`); GitHub Actions CI passed on PRs
+  #90–#99 and `main` run `48759329569` (`158 passed`, Vitest `25 passed`, Vite
+  `✓ built in 1.47s`, `RESULT: PASSED`).
+
 ## What the team should know
 
 - The agent cannot see the judges' environment. Docker results were produced on the
