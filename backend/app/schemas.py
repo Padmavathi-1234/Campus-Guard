@@ -7,15 +7,23 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.models import DecisionOutcome, IncidentStatus, IncidentType, Severity, UserRole
+from app.models import (
+    AlertStatus,
+    DecisionOutcome,
+    IncidentStatus,
+    IncidentType,
+    Severity,
+    UserRole,
+)
 
 # bcrypt only reads the first 72 bytes of a password, so the API caps it explicitly.
 PASSWORD_MAX_LENGTH = 72
 LOCATION_DETAIL_MAX_LENGTH = 200
 DESCRIPTION_MAX_LENGTH = 1000
 DECISION_NOTE_MAX_LENGTH = 500
+INSTRUCTIONS_MAX_LENGTH = 1000
 
 
 class LoginRequest(BaseModel):
@@ -95,3 +103,38 @@ class DecisionSummary(BaseModel):
     note: str
     status: IncidentStatus
     created_at: datetime
+
+
+class AlertCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    incident_id: int = Field(gt=0)
+    severity: Severity
+    instructions: str = Field(min_length=1, max_length=INSTRUCTIONS_MAX_LENGTH)
+    zone_id: int | None = Field(default=None, gt=0)
+    campus_wide: bool = False
+
+    @model_validator(mode="after")
+    def _validate_scope(self) -> AlertCreate:
+        if self.campus_wide:
+            if self.zone_id is not None:
+                raise ValueError("campus_wide alerts must not specify zone_id.")
+        elif self.zone_id is None:
+            raise ValueError("zone_id is required unless campus_wide is true.")
+        return self
+
+
+class AlertSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    incident_id: int
+    type: IncidentType
+    severity: Severity
+    instructions: str
+    zone_id: int | None
+    zone_name: str | None = None
+    status: AlertStatus
+    created_by: int
+    created_at: datetime
+    updated_at: datetime

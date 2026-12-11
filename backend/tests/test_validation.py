@@ -5,7 +5,9 @@ from app.models import DecisionOutcome, IncidentType, Severity
 from app.schemas import (
     DECISION_NOTE_MAX_LENGTH,
     DESCRIPTION_MAX_LENGTH,
+    INSTRUCTIONS_MAX_LENGTH,
     LOCATION_DETAIL_MAX_LENGTH,
+    AlertCreate,
     DecisionCreate,
     IncidentCreate,
 )
@@ -91,3 +93,90 @@ def test_decision_create_rejects_overlength_note_and_invalid_enum() -> None:
 
     with pytest.raises(ValidationError):
         DecisionCreate.model_validate({"decision": "escalate", "note": ""})
+
+
+def test_alert_create_validates_severity_instructions_and_scope() -> None:
+    zone_alert = AlertCreate.model_validate(
+        {
+            "incident_id": 1,
+            "severity": "high",
+            "instructions": "Leave by the stairs.",
+            "zone_id": 1,
+            "campus_wide": False,
+        }
+    )
+    assert zone_alert.zone_id == 1
+    assert zone_alert.campus_wide is False
+
+    campus_alert = AlertCreate.model_validate(
+        {
+            "incident_id": 1,
+            "severity": "critical",
+            "instructions": "Shelter in place.",
+            "campus_wide": True,
+        }
+    )
+    assert campus_alert.zone_id is None
+    assert campus_alert.campus_wide is True
+
+    with pytest.raises(ValidationError):
+        AlertCreate.model_validate(
+            {
+                "incident_id": 1,
+                "severity": "extreme",
+                "instructions": "Test",
+                "zone_id": 1,
+            }
+        )
+
+    with pytest.raises(ValidationError):
+        AlertCreate.model_validate(
+            {
+                "incident_id": 1,
+                "severity": "low",
+                "instructions": "x" * (INSTRUCTIONS_MAX_LENGTH + 1),
+                "zone_id": 1,
+            }
+        )
+
+    with pytest.raises(ValidationError):
+        AlertCreate.model_validate(
+            {
+                "incident_id": 1,
+                "severity": "low",
+                "instructions": "   ",
+                "zone_id": 1,
+            }
+        )
+
+    with pytest.raises(ValidationError):
+        AlertCreate.model_validate(
+            {
+                "incident_id": 1,
+                "severity": "low",
+                "instructions": "Valid",
+                "campus_wide": False,
+            }
+        )
+
+    with pytest.raises(ValidationError):
+        AlertCreate.model_validate(
+            {
+                "incident_id": 1,
+                "severity": "low",
+                "instructions": "Valid",
+                "zone_id": 1,
+                "campus_wide": True,
+            }
+        )
+
+    with pytest.raises(ValidationError):
+        AlertCreate.model_validate(
+            {
+                "incident_id": 1,
+                "severity": "low",
+                "instructions": "Valid",
+                "zone_id": 1,
+                "type": "fire",
+            }
+        )
