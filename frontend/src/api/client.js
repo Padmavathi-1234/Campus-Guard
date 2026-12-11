@@ -65,6 +65,17 @@ export function loginRequest(email, password) {
   })
 }
 
+export function getPublicZones() {
+  return request('/auth/zones')
+}
+
+export function registerRequest(payload) {
+  return request('/auth/register', {
+    method: 'POST',
+    body: payload,
+  })
+}
+
 export function getMe(token) {
   return request('/me', { token })
 }

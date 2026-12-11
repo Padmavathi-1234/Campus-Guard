@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import hash_password
 from app.models import User, UserRole, Zone
-from app.schemas import UserCreate, UserRoleUpdate
+from app.schemas import RegisterRequest, UserCreate, UserRoleUpdate
 from app.services import audit
 
 
@@ -96,6 +96,50 @@ def create_user(db: Session, actor: User, payload: UserCreate) -> User:
         entity="user",
         entity_id=user.id,
         meta={"role": user.role.value, "zone_id": user.zone_id},
+    )
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def register_student(db: Session, payload: RegisterRequest) -> User:
+    """Self-register a new account directly as Student (never operator, ADR-010)."""
+
+    normalized_email = payload.email.strip().lower()
+    if "@" not in normalized_email:
+        raise HTTPException(status_code=422, detail="Enter a valid email address.")
+
+    existing = db.scalar(select(User).where(User.email == normalized_email))
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+
+    zone_id = _validate_zone_for_role(db, UserRole.STUDENT, payload.zone_id)
+
+    user = User(
+        name=payload.name,
+        email=normalized_email,
+        role=UserRole.STUDENT,
+        zone_id=zone_id,
+        password_hash=hash_password(payload.password),
+        is_active=True,
+    )
+    db.add(user)
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="An account with this email already exists.",
+        ) from exc
+
+    audit.record(
+        db,
+        action="user.self_register",
+        actor_id=user.id,
+        entity="user",
+        entity_id=user.id,
+        meta={"role": UserRole.STUDENT.value, "zone_id": user.zone_id},
     )
     db.commit()
     db.refresh(user)

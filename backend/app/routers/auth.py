@@ -15,9 +15,10 @@ from sqlalchemy.orm import Session
 
 from app.auth import issue_token, verify_password
 from app.db import get_db
-from app.models import User
-from app.schemas import LoginRequest, TokenResponse
+from app.models import User, Zone
+from app.schemas import LoginRequest, RegisterRequest, TokenResponse, ZoneSummary
 from app.services import audit
+from app.services.users import register_student
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -56,6 +57,26 @@ def login(
     )
     db.commit()
 
+    return TokenResponse(
+        access_token=issue_token(user, settings=request.app.state.settings), user=user
+    )
+
+
+@router.get("/zones", response_model=list[ZoneSummary])
+def list_public_zones(db: Session = Depends(get_db)) -> list[Zone]:
+    """Active campus zones for the self-registration form."""
+
+    statement = select(Zone).where(Zone.is_active.is_(True)).order_by(Zone.name)
+    return list(db.scalars(statement))
+
+
+@router.post("/register", response_model=TokenResponse, status_code=201)
+def register(
+    body: RegisterRequest, request: Request, db: Session = Depends(get_db)
+) -> TokenResponse:
+    """Self-register as a Student by default and return an active session token."""
+
+    user = register_student(db, body)
     return TokenResponse(
         access_token=issue_token(user, settings=request.app.state.settings), user=user
     )

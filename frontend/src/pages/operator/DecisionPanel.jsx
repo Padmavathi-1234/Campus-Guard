@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { decideIncident } from '../../api/client.js'
+import { markIncidentDuplicate } from '../../api/endpoints.js'
 
 const NOTE_MAX_LENGTH = 500
 const STATUS_LABELS = {
@@ -9,14 +10,21 @@ const STATUS_LABELS = {
   duplicate: 'DUPLICATE',
 }
 
-export default function DecisionPanel({ incident, token, onDecided }) {
+export default function DecisionPanel({
+  incident,
+  token,
+  onDecided,
+  duplicateCandidates = [],
+}) {
   const [note, setNote] = useState('')
+  const [duplicateOfId, setDuplicateOfId] = useState('')
   const [statusMessage, setStatusMessage] = useState('')
   const [error, setError] = useState('')
   const [pendingAction, setPendingAction] = useState(null)
 
   useEffect(() => {
     setNote('')
+    setDuplicateOfId('')
     setStatusMessage('')
     setError('')
     setPendingAction(null)
@@ -43,6 +51,15 @@ export default function DecisionPanel({ incident, token, onDecided }) {
         ? 'text-[#FDBA74]'
         : 'text-text-muted'
 
+  const sameZoneCandidates = duplicateCandidates.filter(
+    (candidate) =>
+      candidate.id !== incident.id &&
+      candidate.zone_id === incident.zone_id &&
+      (candidate.status === 'pending' || candidate.status === 'approved'),
+  )
+  const selectedDuplicateId =
+    duplicateOfId || (sameZoneCandidates[0] ? String(sameZoneCandidates[0].id) : '')
+
   async function submitDecision(decision) {
     if (!isPending || isBusy) return
     setError('')
@@ -62,6 +79,28 @@ export default function DecisionPanel({ incident, token, onDecided }) {
       }
     } catch (err) {
       setError(err?.message || 'Could not record the decision.')
+    } finally {
+      setPendingAction(null)
+    }
+  }
+
+  async function submitDuplicate() {
+    if (!isPending || isBusy || !selectedDuplicateId) return
+    setError('')
+    setStatusMessage('')
+    setPendingAction('duplicate')
+    try {
+      const updated = await markIncidentDuplicate(
+        incident.id,
+        { duplicate_of_id: Number(selectedDuplicateId), note: note.trim() },
+        token,
+      )
+      setStatusMessage('Report marked as duplicate.')
+      if (onDecided) {
+        onDecided(updated)
+      }
+    } catch (err) {
+      setError(err?.message || 'Could not mark report as duplicate.')
     } finally {
       setPendingAction(null)
     }
@@ -180,6 +219,41 @@ export default function DecisionPanel({ incident, token, onDecided }) {
           {pendingAction === 'rejected' ? 'Saving…' : 'Reject report'}
         </button>
       </div>
+
+      {isPending && sameZoneCandidates.length > 0 && (
+        <div className="space-y-3 border-t border-line pt-4">
+          <div>
+            <label
+              htmlFor="duplicate-parent-select"
+              className="block text-sm font-medium text-text"
+            >
+              Mark as duplicate of
+            </label>
+            <select
+              id="duplicate-parent-select"
+              value={selectedDuplicateId}
+              disabled={isBusy}
+              onChange={(event) => setDuplicateOfId(event.target.value)}
+              className="mt-2 block h-11 w-full rounded-[6px] border border-line bg-surface-raised px-3 text-sm text-text"
+            >
+              {sameZoneCandidates.map((candidate) => (
+                <option key={candidate.id} value={String(candidate.id)}>
+                  #{candidate.id} — {candidate.type} ({candidate.location_detail})
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="button"
+            disabled={isBusy || !selectedDuplicateId}
+            aria-busy={pendingAction === 'duplicate' || undefined}
+            onClick={submitDuplicate}
+            className="btn btn--secondary text-sm"
+          >
+            {pendingAction === 'duplicate' ? 'Saving…' : 'Mark as duplicate'}
+          </button>
+        </div>
+      )}
     </section>
   )
 }

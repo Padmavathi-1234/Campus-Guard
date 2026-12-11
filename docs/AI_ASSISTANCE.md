@@ -96,6 +96,20 @@ hidden or softened.
   Vitest, Vite build, and ESLint remain to be verified in GitHub Actions CI (Node.js
   is not installed locally).
 
+## Entry 7 - 2026-12-11 - P6 Stretch (#48–#51) and login-page student self-registration
+
+- Scope: P6 issues #48 through #51 (`AssistanceRequest`, `SafetyUpdate`, `0006_p6_stretch`
+  migration, assistance request/handle endpoints, duplicate incident grouping, operator
+  zone filtering, standalone voluntary safety updates, `ZoneFilter`, `SafetyUpdatesPanel`,
+  and UI integrations), plus login-page student self-registration (`GET /auth/zones`,
+  `POST /auth/register`, `ADR-021`) and operator role management for students and staff.
+- Human decisions in this period: approved implementing all four P6 stretch items
+  (`OQ-006` closed), requested front-page student self-registration with operator role
+  reassignment, tested live locally, and approved merging to `main`.
+- Verification: `ruff check .` (`All checks passed!`), `pytest -q` (`186 passed, 1 warning
+  in 36.48s`), `vitest run --run` (`Test Files 11 passed (11)`, `Tests 46 passed (46)`),
+  `eslint .` (`0 errors, 1 warning`), and `vite build` (`✓ built in 2.00s`).
+
 ## What the team should know
 
 - The agent cannot see the judges' environment. Docker results were produced on the

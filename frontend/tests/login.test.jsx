@@ -141,4 +141,62 @@ describe('LoginPage', () => {
       'Could not reach the app server. Check that the local backend is running.',
     )
   })
+
+  it('registers a new student from the login page and signs in as student', async () => {
+    const user = userEvent.setup()
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ id: 1, name: 'Hostel A' }]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            access_token: 'student-reg-token',
+            token_type: 'bearer',
+            user: {
+              id: 12,
+              name: 'Asha Student',
+              email: 'asha@campusguard.local',
+              role: 'student',
+              zone_id: 1,
+            },
+          }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+
+    renderLogin()
+    await user.click(screen.getByRole('button', { name: 'Register' }))
+
+    expect(await screen.findByRole('option', { name: 'Hostel A' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Full name'), 'Asha Student')
+    await user.type(screen.getByLabelText('Email'), 'asha@campusguard.local')
+    await user.type(screen.getByLabelText('Password (minimum 8 characters)'), 'password123')
+    await user.click(screen.getByRole('button', { name: 'Create student account' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Student' })).toBeInTheDocument()
+    })
+
+    const stored = JSON.parse(window.sessionStorage.getItem('campusguard.session'))
+    expect(stored.token).toBe('student-reg-token')
+    expect(stored.user.role).toBe('student')
+    expect(fetchSpy).toHaveBeenNthCalledWith(
+      2,
+      '/api/auth/register',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Asha Student',
+          email: 'asha@campusguard.local',
+          password: 'password123',
+          zone_id: 1,
+        }),
+      }),
+    )
+  })
 })

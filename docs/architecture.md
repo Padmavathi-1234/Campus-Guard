@@ -75,7 +75,8 @@ students and staff.
 | AlertUpdate | id, alert_id, message (<=500), created_by, created_at | Append-only |
 | Delivery | id, alert_id, user_id, channel (in_app), status, created_at; unique (alert_id, user_id, channel) | One row per in-scope recipient; only in_app exists (G7) |
 | Acknowledgement | id, alert_id, user_id, created_at; unique (alert_id, user_id) | Idempotent (G5) |
-| AssistanceRequest (stretch) | id, alert_id, user_id, note (<=300), status (open, handled), created_at | Operators only |
+| AssistanceRequest (stretch) | id, alert_id, user_id, note (<=300), status (open, handled), created_at, handled_at, handled_by | One open request per (alert, user); operators only |
+| SafetyUpdate (stretch) | id, title (<=120), body (<=1000), zone_id (null = campus-wide), created_by, created_at | Operator publishes; own zone + campus-wide visibility; creates no alert or delivery (AC-STR-4) |
 | AuditLog | id, actor_id (nullable), action, entity, entity_id, meta_json, created_at | Append-only; operator view only (G6, G11) |
 
 ## 6. API surface
@@ -96,7 +97,12 @@ students and staff.
 | PATCH /alerts/{id}/status | operator | Resolve or reactivate |
 | GET /alerts/{id}/responses | operator | Delivery and acknowledgement counts |
 | GET /audit | operator | Filterable audit log |
-| POST /alerts/{id}/assist (stretch) | student, staff | Assistance request |
+| POST /incidents/{id}/duplicate (stretch) | operator | Mark pending incident as duplicate of same-zone incident |
+| POST /alerts/{id}/assist (stretch) | student, staff | Request assistance on visible active alert (max 1 open per user) |
+| GET /alerts/{id}/assist (stretch) | operator | List assistance requests for an alert |
+| PATCH /alerts/assist/{request_id} (stretch) | operator | Mark an open assistance request as handled |
+| POST /safety-updates (stretch) | operator | Publish voluntary safety update (no alert/broadcast) |
+| GET /safety-updates (stretch) | any user | List safety updates in zone scope |
 | GET /health | anyone | Liveness, version, environment; no secrets |
 
 Every error uses one body: `{status, code, message}`. 401 missing or invalid token;

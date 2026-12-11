@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { useAuth } from '../../auth/AuthContext.jsx'
 import Layout from '../../components/Layout.jsx'
+import SafetyUpdatesPanel from '../../components/SafetyUpdatesPanel.jsx'
 import ActiveAlerts from './ActiveAlerts.jsx'
 import MyReports from './MyReports.jsx'
 import ReportForm from './ReportForm.jsx'
 
 const NAV_ITEMS = [
   { id: 'alerts', label: 'Active alerts' },
+  { id: 'safety', label: 'Safety updates' },
   { id: 'report', label: 'Submit report' },
   { id: 'reports', label: 'My reports' },
 ]
@@ -39,6 +41,7 @@ export default function StudentHome({ token: providedToken = null, user: provide
       ) : (
         <>
           {activeTab === 'alerts' && <ActiveAlerts token={token} />}
+          {activeTab === 'safety' && <SafetyUpdatesPanel token={token} />}
           {activeTab === 'report' && (
             <ReportForm
               token={token}

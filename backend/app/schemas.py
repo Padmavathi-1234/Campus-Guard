@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models import (
     AlertStatus,
+    AssistanceRequestStatus,
     DecisionOutcome,
     DeliveryChannel,
     IncidentStatus,
@@ -27,11 +28,23 @@ DESCRIPTION_MAX_LENGTH = 1000
 DECISION_NOTE_MAX_LENGTH = 500
 INSTRUCTIONS_MAX_LENGTH = 1000
 ALERT_UPDATE_MESSAGE_MAX_LENGTH = 500
+ASSISTANCE_NOTE_MAX_LENGTH = 300
+SAFETY_UPDATE_TITLE_MAX_LENGTH = 120
+SAFETY_UPDATE_BODY_MAX_LENGTH = 1000
 
 
 class LoginRequest(BaseModel):
     email: str = Field(min_length=3, max_length=255)
     password: str = Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
+
+
+class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=120)
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=8, max_length=PASSWORD_MAX_LENGTH)
+    zone_id: int = Field(gt=0)
 
 
 class UserSummary(BaseModel):
@@ -187,6 +200,25 @@ class DeliveryStatusCounts(BaseModel):
     cancelled: int = 0
 
 
+class AssistanceRequestCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    note: str = Field(default="", max_length=ASSISTANCE_NOTE_MAX_LENGTH)
+
+
+class AssistanceRequestSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    alert_id: int
+    user_id: int
+    user_name: str | None = None
+    note: str
+    status: AssistanceRequestStatus
+    created_at: datetime
+    handled_at: datetime | None = None
+
+
 class AlertResponseSummary(BaseModel):
     alert_id: int
     status: AlertStatus
@@ -194,6 +226,45 @@ class AlertResponseSummary(BaseModel):
     total_deliveries: int
     acknowledgement_count: int
     updates: list[AlertUpdateSummary]
+    open_assistance_count: int = 0
+    assistance_requests: list[AssistanceRequestSummary] = Field(default_factory=list)
+
+
+class DuplicateMarkCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    duplicate_of_id: int = Field(gt=0)
+    note: str = Field(default="", max_length=DECISION_NOTE_MAX_LENGTH)
+
+
+class SafetyUpdateCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    title: str = Field(min_length=1, max_length=SAFETY_UPDATE_TITLE_MAX_LENGTH)
+    body: str = Field(min_length=1, max_length=SAFETY_UPDATE_BODY_MAX_LENGTH)
+    zone_id: int | None = Field(default=None, gt=0)
+    campus_wide: bool = False
+
+    @model_validator(mode="after")
+    def _validate_scope(self) -> SafetyUpdateCreate:
+        if self.campus_wide:
+            if self.zone_id is not None:
+                raise ValueError("campus_wide safety updates must not specify zone_id.")
+        elif self.zone_id is None:
+            raise ValueError("zone_id is required unless campus_wide is true.")
+        return self
+
+
+class SafetyUpdateSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    body: str
+    zone_id: int | None
+    zone_name: str | None = None
+    campus_wide: bool
+    created_at: datetime
 
 
 class AuditLogSummary(BaseModel):

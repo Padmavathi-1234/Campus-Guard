@@ -278,16 +278,46 @@ export default function RegisterAccount({
                       </p>
                       <p className="text-xs text-text-muted">{u.email}</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {u.role === 'student' && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={isBusy || isSelf}
+                            onClick={() => handleRoleChange(u, 'staff')}
+                            className="btn btn--secondary text-xs"
+                          >
+                            {isBusy ? 'Saving…' : 'Set as staff'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy || isSelf}
+                            onClick={() => handleRoleChange(u, 'operator')}
+                            className="btn btn--secondary text-xs"
+                          >
+                            {isBusy ? 'Saving…' : 'Assign as operator'}
+                          </button>
+                        </>
+                      )}
                       {u.role === 'staff' && (
-                        <button
-                          type="button"
-                          disabled={isBusy || isSelf}
-                          onClick={() => handleRoleChange(u, 'operator')}
-                          className="btn btn--secondary text-xs"
-                        >
-                          {isBusy ? 'Saving…' : 'Assign as operator'}
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            disabled={isBusy || isSelf}
+                            onClick={() => handleRoleChange(u, 'student')}
+                            className="btn btn--secondary text-xs"
+                          >
+                            {isBusy ? 'Saving…' : 'Set as student'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy || isSelf}
+                            onClick={() => handleRoleChange(u, 'operator')}
+                            className="btn btn--secondary text-xs"
+                          >
+                            {isBusy ? 'Saving…' : 'Assign as operator'}
+                          </button>
+                        </>
                       )}
                       {u.role === 'operator' && !isSelf && (
                         <button

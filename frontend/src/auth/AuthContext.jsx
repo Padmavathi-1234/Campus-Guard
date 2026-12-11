@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
-import { loginRequest } from '../api/client.js'
+import { loginRequest, registerRequest } from '../api/client.js'
 import { clearSession, loadSession, saveSession } from './storage.js'
 
 const AuthContext = createContext(null)
@@ -9,6 +9,13 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (email, password) => {
     const data = await loginRequest(email, password)
+    saveSession(data.access_token, data.user)
+    setSession({ token: data.access_token, user: data.user })
+    return data.user
+  }, [])
+
+  const register = useCallback(async (payload) => {
+    const data = await registerRequest(payload)
     saveSession(data.access_token, data.user)
     setSession({ token: data.access_token, user: data.user })
     return data.user
@@ -25,9 +32,10 @@ export function AuthProvider({ children }) {
       user: session.user,
       isAuthenticated: Boolean(session.token && session.user),
       login,
+      register,
       logout,
     }),
-    [session, login, logout],
+    [session, login, register, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

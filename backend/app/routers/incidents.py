@@ -11,6 +11,7 @@ from app.rbac import current_user, require_roles
 from app.schemas import (
     DecisionCreate,
     DecisionSummary,
+    DuplicateMarkCreate,
     IncidentCreate,
     IncidentSummary,
     OperatorIncidentSummary,
@@ -79,12 +80,15 @@ def list_my_incidents(
 @router.get("", response_model=list[OperatorIncidentSummary])
 def list_queue(
     status: IncidentStatus | None = Query(default=IncidentStatus.PENDING),
+    zone_id: int | None = Query(default=None, gt=0),
     _: User = Depends(_OPERATOR_ONLY),
     db: Session = Depends(get_db),
 ) -> list[OperatorIncidentSummary]:
     return [
         _to_operator_summary(item)
-        for item in incidents_service.list_queue_incidents(db, status=status)
+        for item in incidents_service.list_queue_incidents(
+            db, status=status, zone_id=zone_id
+        )
     ]
 
 
@@ -119,3 +123,14 @@ def decide_incident(
         status=incident.status,
         created_at=decision_row.created_at,
     )
+
+
+@router.post("/{incident_id}/duplicate", response_model=OperatorIncidentSummary)
+def mark_incident_duplicate(
+    incident_id: int,
+    body: DuplicateMarkCreate,
+    operator: User = Depends(_OPERATOR_ONLY),
+    db: Session = Depends(get_db),
+) -> OperatorIncidentSummary:
+    incident = incidents_service.mark_duplicate(db, operator, incident_id, body)
+    return _to_operator_summary(incident)
