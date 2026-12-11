@@ -138,3 +138,17 @@ class AlertSummary(BaseModel):
     created_by: int
     created_at: datetime
     updated_at: datetime
+
+
+class ActiveAlertSummary(AlertSummary):
+    acknowledged: bool = False
+    acknowledged_at: datetime | None = None
+
+
+class AcknowledgementSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    alert_id: int
+    user_id: int
+    created_at: datetime

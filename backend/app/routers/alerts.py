@@ -1,24 +1,21 @@
-"""Alerts router.
-
-``POST /alerts`` creates an active alert solely from an approved incident (P3, G2).
-``GET /alerts/active`` keeps the P0/P1 401 placeholder until P4 implements active
-alert listing with fan-out and zone scoping.
-"""
+"""Alerts router: creation, scoped active listing, and acknowledgements (G2, G4, G5)."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Alert, User, UserRole
-from app.rbac import require_roles
-from app.schemas import AlertCreate, AlertSummary
+from app.rbac import current_user, require_roles
+from app.schemas import AcknowledgementSummary, ActiveAlertSummary, AlertCreate, AlertSummary
+from app.services import acks as acks_service
 from app.services import alerts as alerts_service
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
 _OPERATOR_ONLY = require_roles(UserRole.OPERATOR)
+_ACK_ROLES = require_roles(UserRole.STUDENT, UserRole.STAFF)
 
 
 def _to_summary(alert: Alert) -> AlertSummary:
@@ -53,6 +50,33 @@ def create_alert(
     return _to_summary(alert)
 
 
-@router.get("/active")
-def list_active_alerts() -> list[dict]:
-    raise HTTPException(status_code=401, detail="Authentication required.")
+@router.get("/active", response_model=list[ActiveAlertSummary])
+def list_active_alerts(
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> list[ActiveAlertSummary]:
+    alerts = alerts_service.list_active_alerts(db, user)
+    ack_map = alerts_service.get_user_acknowledgements(
+        db, user, [alert.id for alert in alerts]
+    )
+    results: list[ActiveAlertSummary] = []
+    for alert in alerts:
+        ack = ack_map.get(alert.id)
+        results.append(
+            ActiveAlertSummary(
+                **_to_summary(alert).model_dump(),
+                acknowledged=ack is not None,
+                acknowledged_at=ack.created_at if ack is not None else None,
+            )
+        )
+    return results
+
+
+@router.post("/{alert_id}/acknowledge", response_model=AcknowledgementSummary)
+def acknowledge_alert(
+    alert_id: int,
+    user: User = Depends(_ACK_ROLES),
+    db: Session = Depends(get_db),
+) -> AcknowledgementSummary:
+    ack, _ = acks_service.acknowledge(db, user, alert_id)
+    return AcknowledgementSummary.model_validate(ack)
