@@ -73,4 +73,20 @@ export function getZones(token) {
   return request('/zones', { token })
 }
 
+export function decideIncident(incidentId, { decision, note }, token) {
+  return request(`/incidents/${incidentId}/decision`, {
+    method: 'POST',
+    body: { decision, note: note ?? '' },
+    token,
+  })
+}
+
+export function createAlert(payload, token) {
+  return request('/alerts', {
+    method: 'POST',
+    body: payload,
+    token,
+  })
+}
+
 export { API_BASE_URL }
