@@ -16,13 +16,22 @@ CODES = {
     401: "unauthorized",
     403: "forbidden",
     404: "not_found",
+    405: "method_not_allowed",
     409: "conflict",
+    413: "payload_too_large",
     422: "validation_error",
+    429: "rate_limited",
     500: "internal_error",
 }
 
 
-def error_response(status_code: int, message: str, code: str | None = None) -> JSONResponse:
+def error_response(
+    status_code: int,
+    message: str,
+    code: str | None = None,
+    *,
+    headers: dict[str, str] | None = None,
+) -> JSONResponse:
     return JSONResponse(
         status_code=status_code,
         content={
@@ -30,12 +39,14 @@ def error_response(status_code: int, message: str, code: str | None = None) -> J
             "code": code or CODES.get(status_code, "error"),
             "message": message,
         },
+        headers=headers,
     )
 
 
 async def http_exception_handler(_: Request, exc: StarletteHTTPException) -> JSONResponse:
     detail = exc.detail if isinstance(exc.detail, str) else CODES.get(exc.status_code, "error")
-    return error_response(exc.status_code, detail)
+    headers = dict(exc.headers) if exc.headers else None
+    return error_response(exc.status_code, detail, headers=headers)
 
 
 async def validation_exception_handler(_: Request, exc: RequestValidationError) -> JSONResponse:

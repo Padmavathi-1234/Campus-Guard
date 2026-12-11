@@ -18,11 +18,13 @@ from app.db import get_db
 from app.models import User, Zone
 from app.schemas import LoginRequest, RegisterRequest, TokenResponse, ZoneSummary
 from app.services import audit
+from app.services.rate_limit import LoginRateLimiter
 from app.services.users import register_student
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 INVALID_CREDENTIALS = "Invalid email or password."
+RATE_LIMITED_MESSAGE = "Too many login attempts. Please try again later."
 
 
 def _email_fingerprint(email: str) -> str:
@@ -30,20 +32,47 @@ def _email_fingerprint(email: str) -> str:
     return hashlib.sha256(normalised).hexdigest()[:32]
 
 
+def _client_key(request: Request) -> str:
+    return request.client.host if request.client is not None and request.client.host else "unknown"
+
+
 @router.post("/login", response_model=TokenResponse)
 def login(
     body: LoginRequest, request: Request, db: Session = Depends(get_db)
 ) -> TokenResponse:
     email = body.email.strip().lower()
+    email_hash = _email_fingerprint(email)
+    limiter: LoginRateLimiter | None = getattr(request.app.state, "login_rate_limiter", None)
+    client_key = _client_key(request)
+
+    if limiter is not None:
+        allowed, retry_after = limiter.check(client_key)
+        if not allowed:
+            audit.record(
+                db,
+                action="auth.login_rate_limited",
+                actor_id=None,
+                entity="user",
+                meta={"email_sha256_32": email_hash},
+            )
+            db.commit()
+            raise HTTPException(
+                status_code=429,
+                detail=RATE_LIMITED_MESSAGE,
+                headers={"Retry-After": str(retry_after)},
+            )
+
     user = db.scalar(select(User).where(func.lower(User.email) == email))
 
     if user is None or not user.is_active or not verify_password(body.password, user.password_hash):
+        if limiter is not None:
+            limiter.record_failure(client_key)
         audit.record(
             db,
             action="auth.login_failed",
             actor_id=None,
             entity="user",
-            meta={"email_sha256_32": _email_fingerprint(email)},
+            meta={"email_sha256_32": email_hash},
         )
         db.commit()
         raise HTTPException(status_code=401, detail=INVALID_CREDENTIALS)

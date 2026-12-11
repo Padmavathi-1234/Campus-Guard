@@ -34,6 +34,7 @@ from app.routers import (
     users,
     zones,
 )
+from app.services.rate_limit import LoginRateLimiter
 from app.services.retry import run_once
 
 logger = logging.getLogger(__name__)
@@ -73,6 +74,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
+    app.state.login_rate_limiter = LoginRateLimiter(
+        max_attempts=settings.login_rate_limit_max_attempts,
+        window_seconds=settings.login_rate_limit_window_seconds,
+    )
 
     app.add_middleware(
         CORSMiddleware,
