@@ -315,3 +315,83 @@ def test_single_recipient_dispatch_failure_does_not_block_others_or_roll_back_al
         assert by_user[failing_user.id].last_error == "Simulated local socket error"
         assert by_user[campus_data["student_a2"].id].status is DeliveryStatus.DELIVERED  # type: ignore[attr-defined]
         assert by_user[campus_data["staff_a"].id].status is DeliveryStatus.DELIVERED  # type: ignore[attr-defined]
+
+
+def test_list_active_alerts_enforces_zone_scope_and_hides_delivery_errors(
+    client: TestClient,
+    session_factory,
+    campus_data: dict[str, object],
+    settings: Settings,
+) -> None:
+    operator = campus_data["operator"]
+    student_a1 = campus_data["student_a1"]
+    student_b = campus_data["student_b"]
+    zone_a = campus_data["zone_a"]
+    approved_a = campus_data["approved_a"]
+    approved_b = campus_data["approved_b"]
+    assert isinstance(operator, User)
+    assert isinstance(student_a1, User)
+    assert isinstance(student_b, User)
+    assert isinstance(zone_a, Zone)
+    assert isinstance(approved_a, Incident)
+    assert isinstance(approved_b, Incident)
+
+    zone_alert_resp = client.post(
+        "/alerts",
+        headers=_auth(operator, settings),
+        json={
+            "incident_id": approved_a.id,
+            "severity": "high",
+            "instructions": "Evacuate Hostel A.",
+            "zone_id": zone_a.id,
+            "campus_wide": False,
+        },
+    )
+    campus_alert_resp = client.post(
+        "/alerts",
+        headers=_auth(operator, settings),
+        json={
+            "incident_id": approved_b.id,
+            "severity": "critical",
+            "instructions": "Campus-wide power shutdown.",
+            "campus_wide": True,
+        },
+    )
+    assert zone_alert_resp.status_code == 201
+    assert campus_alert_resp.status_code == 201
+    zone_alert_id = zone_alert_resp.json()["id"]
+    campus_alert_id = campus_alert_resp.json()["id"]
+
+    # Student A sees zone A + campus-wide sorted by severity (critical first).
+    list_a = client.get("/alerts/active", headers=_auth(student_a1, settings))
+    assert list_a.status_code == 200
+    items_a = list_a.json()
+    assert [item["id"] for item in items_a] == [campus_alert_id, zone_alert_id]
+    for item in items_a:
+        assert {"type", "zone_id", "zone_name", "severity", "instructions", "created_at"} <= set(
+            item
+        )
+        assert "last_error" not in item
+        assert "reporter_name" not in item
+
+    # Student B only sees campus-wide, never Zone A alert.
+    list_b = client.get("/alerts/active", headers=_auth(student_b, settings))
+    assert list_b.status_code == 200
+    assert [item["id"] for item in list_b.json()] == [campus_alert_id]
+
+    # Operator sees all active alerts.
+    list_op = client.get("/alerts/active", headers=_auth(operator, settings))
+    assert list_op.status_code == 200
+    assert [item["id"] for item in list_op.json()] == [campus_alert_id, zone_alert_id]
+
+    # After Student A acknowledges zone A alert, active list reflects acknowledged=True.
+    ack_resp = client.post(
+        f"/alerts/{zone_alert_id}/acknowledge",
+        headers=_auth(student_a1, settings),
+    )
+    assert ack_resp.status_code == 200
+    refreshed_a = client.get("/alerts/active", headers=_auth(student_a1, settings)).json()
+    by_id = {item["id"]: item for item in refreshed_a}
+    assert by_id[zone_alert_id]["acknowledged"] is True
+    assert by_id[zone_alert_id]["acknowledged_at"] is not None
+    assert by_id[campus_alert_id]["acknowledged"] is False

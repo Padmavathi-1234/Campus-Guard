@@ -5,12 +5,22 @@ from __future__ import annotations
 import logging
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import case, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.config import Settings
-from app.models import Alert, AlertStatus, Incident, IncidentStatus, User, UserRole, Zone
+from app.models import (
+    Acknowledgement,
+    Alert,
+    AlertStatus,
+    Incident,
+    IncidentStatus,
+    Severity,
+    User,
+    UserRole,
+    Zone,
+)
 from app.schemas import AlertCreate
 from app.services import audit
 from app.services.notifications import (
@@ -21,6 +31,13 @@ from app.services.notifications import (
 )
 
 logger = logging.getLogger(__name__)
+
+_SEVERITY_ORDER = case(
+    (Alert.severity == Severity.CRITICAL, 0),
+    (Alert.severity == Severity.HIGH, 1),
+    (Alert.severity == Severity.MEDIUM, 2),
+    else_=3,
+)
 
 
 def create_alert(
@@ -127,3 +144,49 @@ def create_alert(
         select(Alert).options(joinedload(Alert.zone)).where(Alert.id == alert.id)
     )
     return loaded if loaded is not None else alert
+
+
+def is_alert_visible_to_user(alert: Alert, user: User) -> bool:
+    """Return True if ``user`` is allowed to see ``alert`` under zone scope rules (G4)."""
+
+    if user.role is UserRole.OPERATOR:
+        return True
+    if alert.zone_id is None:
+        return True
+    return user.zone_id is not None and alert.zone_id == user.zone_id
+
+
+def list_active_alerts(db: Session, user: User) -> list[Alert]:
+    """List active alerts in ``user``'s scope sorted by severity then newest (G4)."""
+
+    statement = (
+        select(Alert)
+        .options(joinedload(Alert.zone))
+        .where(Alert.status == AlertStatus.ACTIVE)
+    )
+    if user.role is not UserRole.OPERATOR:
+        if user.zone_id is None:
+            statement = statement.where(Alert.zone_id.is_(None))
+        else:
+            statement = statement.where(
+                or_(Alert.zone_id == user.zone_id, Alert.zone_id.is_(None))
+            )
+
+    statement = statement.order_by(_SEVERITY_ORDER, Alert.created_at.desc(), Alert.id.desc())
+    return list(db.scalars(statement))
+
+
+def get_user_acknowledgements(
+    db: Session, user: User, alert_ids: list[int]
+) -> dict[int, Acknowledgement]:
+    """Return ``user``'s own acknowledgements keyed by alert id."""
+
+    if not alert_ids:
+        return {}
+    rows = db.scalars(
+        select(Acknowledgement).where(
+            Acknowledgement.user_id == user.id,
+            Acknowledgement.alert_id.in_(alert_ids),
+        )
+    )
+    return {ack.alert_id: ack for ack in rows}

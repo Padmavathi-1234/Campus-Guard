@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.auth import INVALID_TOKEN_MESSAGE
 from fastapi.testclient import TestClient
 
 
@@ -11,5 +12,5 @@ def test_unauthenticated_active_alerts_returns_401(client: TestClient) -> None:
     assert body == {
         "status": 401,
         "code": "unauthorized",
-        "message": "Authentication required.",
+        "message": INVALID_TOKEN_MESSAGE,
     }
