@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import ast
+from pathlib import Path
+
 import pytest
 from app.config import Settings
 from app.models import (
@@ -24,6 +27,7 @@ from app.services.notifications import (
     enqueue_deliveries,
     resolve_recipients,
 )
+from app.services.ports_stubs import EmailNotifier, PushNotifier, SMSNotifier
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 
@@ -249,3 +253,50 @@ def test_enqueue_deliveries_handles_duplicate_recipient_idempotently(
     assert len(again) == 1
     assert again[0].id == created[0].id
     assert session.query(Delivery).count() == 1
+
+
+@pytest.mark.parametrize("stub_cls", [SMSNotifier, EmailNotifier, PushNotifier])
+def test_non_in_app_channel_stubs_raise_not_implemented_and_write_no_rows(
+    session: Session,
+    campus_fixtures: dict[str, object],
+    stub_cls: type[NotificationPort],
+) -> None:
+    zone_alert = campus_fixtures["zone_alert"]
+    student_a1 = campus_fixtures["student_a1"]
+    assert isinstance(zone_alert, Alert)
+    assert isinstance(student_a1, User)
+
+    stub = stub_cls()
+    assert isinstance(stub, NotificationPort)
+
+    with pytest.raises(NotImplementedError, match="Not implemented in MVP \\(G7\\)"):
+        stub.send(zone_alert, [student_a1])
+
+    assert session.query(Delivery).count() == 0
+    assert [member.value for member in DeliveryChannel] == ["in_app"]
+
+
+def test_backend_app_imports_no_provider_or_aws_sdk() -> None:
+    forbidden = {
+        "twilio",
+        "sendgrid",
+        "firebase_admin",
+        "pywebpush",
+        "onesignal",
+        "boto3",
+        "botocore",
+        "aioboto3",
+    }
+    app_root = Path(__file__).resolve().parents[1] / "app"
+    for py_file in app_root.rglob("*.py"):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    assert alias.name.split(".")[0] not in forbidden, (
+                        f"Forbidden SDK import {alias.name} in {py_file}"
+                    )
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                assert node.module.split(".")[0] not in forbidden, (
+                    f"Forbidden SDK import {node.module} in {py_file}"
+                )
