@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../../auth/AuthContext.jsx'
+import ActiveAlerts from './ActiveAlerts.jsx'
 import MyReports from './MyReports.jsx'
 import ReportForm from './ReportForm.jsx'
 
@@ -22,6 +23,7 @@ export default function StudentHome({ token: providedToken = null, user: provide
         </p>
       ) : (
         <>
+          <ActiveAlerts token={token} />
           <ReportForm
             token={token}
             user={user}
