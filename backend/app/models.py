@@ -56,6 +56,16 @@ class IncidentStatus(StrEnum):
     DUPLICATE = "duplicate"
 
 
+class DecisionOutcome(StrEnum):
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class AlertStatus(StrEnum):
+    ACTIVE = "active"
+    RESOLVED = "resolved"
+
+
 def _enum_values(enum_type: type[StrEnum]) -> list[str]:
     return [member.value for member in enum_type]
 
@@ -180,3 +190,101 @@ class Incident(Base):
 
     reporter: Mapped[User] = relationship("User", foreign_keys=[reporter_id])
     zone: Mapped[Zone] = relationship("Zone", foreign_keys=[zone_id])
+
+
+class Decision(Base):
+    """Operator verification decision recording the mandatory human gate (G2)."""
+
+    __tablename__ = "decisions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    incident_id: Mapped[int] = mapped_column(
+        ForeignKey("incidents.id", ondelete="RESTRICT"), nullable=False, unique=True
+    )
+    operator_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    decision: Mapped[DecisionOutcome] = mapped_column(
+        Enum(
+            DecisionOutcome,
+            name="decision_outcome",
+            native_enum=False,
+            length=20,
+            values_callable=_enum_values,
+            validate_strings=True,
+        ),
+        nullable=False,
+    )
+    note: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    incident: Mapped[Incident] = relationship("Incident", foreign_keys=[incident_id])
+    operator: Mapped[User] = relationship("User", foreign_keys=[operator_id])
+
+
+class Alert(Base):
+    """Official in-app alert created solely from an approved incident (G2, G4)."""
+
+    __tablename__ = "alerts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    incident_id: Mapped[int] = mapped_column(
+        ForeignKey("incidents.id", ondelete="RESTRICT"), nullable=False, unique=True
+    )
+    type: Mapped[IncidentType] = mapped_column(
+        Enum(
+            IncidentType,
+            name="incident_type",
+            native_enum=False,
+            length=20,
+            values_callable=_enum_values,
+            validate_strings=True,
+        ),
+        nullable=False,
+    )
+    severity: Mapped[Severity] = mapped_column(
+        Enum(
+            Severity,
+            name="severity",
+            native_enum=False,
+            length=20,
+            values_callable=_enum_values,
+            validate_strings=True,
+        ),
+        nullable=False,
+    )
+    instructions: Mapped[str] = mapped_column(String(1000), nullable=False)
+    zone_id: Mapped[int | None] = mapped_column(
+        ForeignKey("zones.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    status: Mapped[AlertStatus] = mapped_column(
+        Enum(
+            AlertStatus,
+            name="alert_status",
+            native_enum=False,
+            length=20,
+            values_callable=_enum_values,
+            validate_strings=True,
+        ),
+        nullable=False,
+        default=AlertStatus.ACTIVE,
+        index=True,
+    )
+    created_by: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    incident: Mapped[Incident] = relationship("Incident", foreign_keys=[incident_id])
+    zone: Mapped[Zone | None] = relationship("Zone", foreign_keys=[zone_id])
+    creator: Mapped[User] = relationship("User", foreign_keys=[created_by])
