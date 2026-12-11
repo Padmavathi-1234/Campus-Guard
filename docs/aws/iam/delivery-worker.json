@@ -1,0 +1,59 @@
+{
+  "_comment": "PROPOSED — NOT APPLIED. Least-privilege IAM policy for Lambda: delivery-worker (consumes delivery queue only; no access to DLQ, Incidents, or Decisions).",
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ConsumeDeliveryQueueOnly",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:ReceiveMessage",
+        "sqs:DeleteMessage",
+        "sqs:GetQueueAttributes",
+        "sqs:ChangeMessageVisibility"
+      ],
+      "Resource": "arn:aws:sqs:<REGION>:<ACCOUNT_ID>:campusguard-delivery-queue"
+    },
+    {
+      "Sid": "CheckAlertStatusAndUpdateDeliveryState",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem"
+      ],
+      "Resource": "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-alerts"
+    },
+    {
+      "Sid": "UpdateDeliveryStatusIdempotently",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:UpdateItem"
+      ],
+      "Resource": "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-deliveries"
+    },
+    {
+      "Sid": "PublishToZoneAlertTopics",
+      "Effect": "Allow",
+      "Action": [
+        "sns:Publish"
+      ],
+      "Resource": "arn:aws:sns:<REGION>:<ACCOUNT_ID>:campusguard-zone-*"
+    },
+    {
+      "Sid": "AppendDeliveryAuditRow",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem"
+      ],
+      "Resource": "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-audit-log"
+    },
+    {
+      "Sid": "WriteFunctionLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:<REGION>:<ACCOUNT_ID>:log-group:/aws/lambda/campusguard-delivery-worker:*"
+    }
+  ]
+}

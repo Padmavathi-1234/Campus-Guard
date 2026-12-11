@@ -1,0 +1,48 @@
+{
+  "_comment": "PROPOSED — NOT APPLIED. Least-privilege IAM policy for Lambda: acknowledge-assist (student/staff acknowledgement and assistance requests).",
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadActiveAlertInScope",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:Query"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-alerts",
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-alerts/index/GSI1"
+      ]
+    },
+    {
+      "Sid": "WriteIdempotentAckAndAssistanceRequest",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-acknowledgements",
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-assistance-requests"
+      ]
+    },
+    {
+      "Sid": "AppendAuditRow",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem"
+      ],
+      "Resource": "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-audit-log"
+    },
+    {
+      "Sid": "WriteFunctionLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:<REGION>:<ACCOUNT_ID>:log-group:/aws/lambda/campusguard-acknowledge-assist:*"
+    }
+  ]
+}

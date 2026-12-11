@@ -128,6 +128,21 @@ hidden or softened.
   Compose runtime checks (`AC-DOCKER-1..3`, `AC-OPS-3`) remain pending on a Docker
   host.
 
+## Entry 9 - 2026-12-12 - P8 AWS blueprint documentation (#58-#62)
+
+- Scope: Proposed six-layer AWS architecture (`docs/aws/PROPOSED.md`) with DynamoDB
+  access-pattern keys, EventBridge per-zone rules, human approval gate, and SQS
+  delivery queue + redrive policy + DLQ + CloudWatch alarm; 7 least-privilege IAM policy
+  JSON examples with placeholder ARNs and zero wildcard actions (`docs/aws/iam/*.json`);
+  MVP-to-AWS mapping (`docs/aws/mapping.md`); sourced cost model (`docs/aws/cost-model.md`
+  retrieved `2026-12-12`, India SMS DLT/ILDO caveat, Pricing Calculator step); and
+  `P8-report.md`.
+- AI output: AWS blueprint docs, IAM policy JSONs, cost model, and phase report.
+- Verification: Runtime AWS SDK grep across `backend/app` (`0` matches), `docs/aws`
+  `PROPOSED` label & IAM zero-wildcard validation (`11` files checked, `PASSED`), and
+  `scripts/check_guardrails.sh` (`RESULT: PASSED`). No AWS account was used and nothing
+  was deployed (`G8`, `G13`).
+
 ## What the team should know
 
 - The agent cannot see the judges' environment. Docker results were produced on the

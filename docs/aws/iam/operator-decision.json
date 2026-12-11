@@ -1,0 +1,45 @@
+{
+  "_comment": "PROPOSED — NOT APPLIED. Least-privilege IAM policy for Lambda: operator-decision (human approval gate, G2).",
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadQueueAndUpdateIncidentStatus",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:Query",
+        "dynamodb:UpdateItem"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-incidents",
+        "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-incidents/index/GSI2"
+      ]
+    },
+    {
+      "Sid": "RecordSingleDecision",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem",
+        "dynamodb:GetItem"
+      ],
+      "Resource": "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-decisions"
+    },
+    {
+      "Sid": "AppendAuditRow",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem"
+      ],
+      "Resource": "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/campusguard-audit-log"
+    },
+    {
+      "Sid": "WriteFunctionLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:<REGION>:<ACCOUNT_ID>:log-group:/aws/lambda/campusguard-operator-decision:*"
+    }
+  ]
+}
