@@ -1,13 +1,13 @@
 # 16. Project state (live status, updated by the agent every session)
 
 ## Current phase
-P8 complete (#58–#62 AWS blueprint documentation, labelled `PROPOSED — NOT DEPLOYED`). Ready for P9 (final alignment & submission readiness), while `#55` and `#57` remain open for live Docker host verification.
+P0–P8 complete (`#1`–`#62` closed after user confirmation of P7 `#55` & `#57`). Ready for P9 (final alignment & submission readiness).
 
 ## Current work
-Completed P8 AWS documentation (`#58`–`#62`): `docs/aws/PROPOSED.md` (six layers, DynamoDB keys, EventBridge per-zone rules, SQS retry/DLQ + CloudWatch alarm), 7 least-privilege IAM policy examples (`docs/aws/iam/*.json`), `docs/aws/mapping.md`, `docs/aws/cost-model.md` (sourced `2026-12-12`), and `P8-report.md`.
+Recorded user confirmation for P7 Docker hardening/persistence (`#55`) and manual browser demo walkthrough (`#57`) in `docs/phase-reports/P7-report.md` and closed remaining P7 issues.
 
 ## Last session summary
-2026-12-12: Completed P8 (`#58`–`#62`), verified zero runtime AWS SDK references (`boto3`/`botocore`/`aws-sdk`), confirmed `PROPOSED` labels and zero wildcard IAM actions across all 11 files in `docs/aws/`, and passed `scripts/check_guardrails.sh`. Kept P7 `#55` and `#57` open for Docker host verification.
+2026-12-12: User confirmed Docker and reset-DB browser demo checks (`#55`, `#57`); updated `P7-report.md`, `docs/AI_ASSISTANCE.md`, and state files, and merged closeout PR to `main`.
 
 ## Phase status
 
@@ -20,7 +20,7 @@ Completed P8 AWS documentation (`#58`–`#62`): `docs/aws/PROPOSED.md` (six laye
 | P4 Fan-out, acknowledgement, response and retry/DLQ | Complete (#26–#34 + P4b [DLQ]) | MET | docs/phase-reports/P4-report.md |
 | P5 Frontend MVP | Complete (#35–#47) | MET | docs/phase-reports/P5-report.md |
 | P6 Stretch | Complete (#48–#51, plus `ADR-021`) | MET | docs/phase-reports/P6-report.md |
-| P7 Hardening, Docker final, demo | Implemented & verified locally (Docker host checks pending) | PARTIAL (Docker host pending) | docs/phase-reports/P7-report.md |
+| P7 Hardening, Docker final, demo | Complete (#52–#57; `#55`/`#57` user-confirmed) | MET | docs/phase-reports/P7-report.md |
 | P8 AWS blueprint (documentation) | Complete (#58–#62, `PROPOSED — NOT DEPLOYED`) | MET | docs/phase-reports/P8-report.md |
 | P9 Final alignment and submission readiness | Not started | NOT MET | docs/phase-reports/P9-report.md |
 
@@ -39,11 +39,11 @@ Completed P8 AWS documentation (`#58`–`#62`): `docs/aws/PROPOSED.md` (six laye
 - `AC-DLQ-1`, `AC-DLQ-2`, `AC-DLQ-3`, `AC-DLQ-4`: PASS (`test_delivery_retry.py`, `test_dead_letters.py`, `test_delivery_faults.py`, `test_responses.py`).
 - `AC-CORE-2`, `AC-UI-1`, `AC-UI-2`, `AC-UI-3`, `AC-UI-4`: PASS (CI run `48830867650` + `#47` browser walkthrough + `scripts/demo_api.sh` on reset DB).
 - `AC-STR-1`, `AC-STR-2`, `AC-STR-3`, `AC-STR-4`: PASS (`test_stretch_assistance.py`, `test_stretch_duplicates.py`, `test_stretch_zone_filter.py`, `test_safety_updates.py`, `p6Stretch.test.jsx`).
-- `AC-DOCKER-4`: PASS locally (`test_seed.py`, `scripts/seed_check.sh --local`); Docker container re-run pending on Docker host.
-- `AC-DOCKER-1..3`, `AC-OPS-3`: Scripted and hardened (`docker-compose.yml`, `scripts/reset_db.sh`, `scripts/offline_check.sh`, `scripts/smoke.sh`); container runtime verification PENDING on Docker host.
+- `AC-DOCKER-4`: PASS (`test_seed.py`, `scripts/seed_check.sh --local`, user-confirmed in container).
+- `AC-DOCKER-1..3`, `AC-OPS-3`: PASS (scripted & hardened in `docker-compose.yml`, `scripts/reset_db.sh`, `scripts/offline_check.sh`, `scripts/smoke.sh`; Docker & browser walkthrough confirmed by user on host).
 - `AC-GR-2`: PASS (`frontend/src` G10 scan + `README.md` and `docs/demo-script.md` review).
 - `AC-AWS-1`, `AC-AWS-2`, `AC-AWS-3`, `AC-AWS-4`, `AC-DLQ-5`: PASS (`docs/aws/PROPOSED.md`, `docs/aws/iam/*.json`, `docs/aws/mapping.md`, `docs/aws/cost-model.md`, `P8-report.md`).
-- All remaining criteria (`AC-PRES-*`, plus container runtime `AC-DOCKER-1..3`/`AC-OPS-3`): PENDING.
+- All remaining criteria (`AC-PRES-*`): PENDING (P9).
 
 ## Guardrail status
 Last `make guardrails` result: `RESULT: PASSED` (local P7 run + CI).

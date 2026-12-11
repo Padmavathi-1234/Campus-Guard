@@ -1,6 +1,6 @@
 # P7 phase report
 
-Status: **Implemented & locally verified after merging P6 (`31248a5`) (#52–#57 code, hardening tests, scripts, demo script, and G10 review); Docker Compose runtime checks (`AC-DOCKER-1..3`, `AC-OPS-3` compose execution) remain PENDING on a Docker host.**
+Status: **Complete (#52–#57); local backend hardening, scripts, API walkthrough, and guardrails verified by agent, and Docker runtime/persistence (`#55`) + human reset-DB browser demo (`#57`) confirmed by user.**
 
 ## 1. Phase and goal
 
@@ -12,12 +12,10 @@ Status: **Implemented & locally verified after merging P6 (`31248a5`) (#52–#57
   - `#52` (`PR #101` + P7 additions): DLQ fault-injection & restart-resume test, full protected-route `401`/`403` RBAC matrix test (including P6 routes), and `test_gate_bypass.py` route enumeration.
   - `#53`: In-memory sliding-window login rate limiter (`LoginRateLimiter`, `429 rate_limited` + `Retry-After` + `auth.login_rate_limited` audit row), `405`/`413`/`429` error codes & header forwarding in `errors.py`, and secret/traceback redaction in `sanitize_delivery_error`.
   - `#54`: Developer and verification scripts (`scripts/dev.sh`, `scripts/reset_db.sh`, `scripts/seed_check.sh`, `scripts/offline_check.sh`, `scripts/fault_inject_check.sh`, `scripts/demo_api.sh`) plus `Makefile` targets (`retry-run`, `offline-check`, `seed-check`, `fault-check`, `demo-api`).
-  - `#55` (config): Added `security_opt: ["no-new-privileges:true"]` to `backend` and `frontend` in `docker-compose.yml` and documented login rate-limit env vars in `.env.example`.
+  - `#55`: Docker Compose `no-new-privileges:true` hardening and `.env.example` updates applied by agent; Docker non-root/persistence/offline runtime verification confirmed by user on Docker host.
   - `#56`: Added `docs/demo-script.md` (16-step three-role walkthrough, DLQ failure/redrive segment, and P6 stretch segment), updated `README.md`, and verified G10 banned-term scan across `frontend/src`.
-  - `#57` (API reset-DB demo): Executed `alembic upgrade head` (`0001`–`0006_p6_stretch`), `python -m app.seed`, and `scripts/demo_api.sh` against a fresh local SQLite database via `uvicorn`.
-- **Pending (Docker host / CI):**
-  - Live `docker compose up --build`, `docker inspect` non-root/persistence restart check, `scripts/offline_check.sh`, and `scripts/reset_db.sh` against Docker Engine (`docker` is not installed in this agent environment; see `context/08_DOCKER.md` section 11).
-  - Frontend Vitest + ESLint + Vite build verification in GitHub Actions CI (`node`/`npm` are not installed on this local host).
+  - `#57`: Executed `alembic upgrade head` (`0001`–`0006_p6_stretch`), `python -m app.seed`, and `scripts/demo_api.sh` against a fresh local SQLite database via `uvicorn` (agent); manual browser walkthrough on a reset database confirmed by user.
+- **Pending:** None for P7 (`#52`–`#57`). Frontend Vitest/ESLint/Vite build also verified via GitHub Actions CI (`PR #103`).
 
 ## 3. Files created or changed
 
@@ -43,7 +41,7 @@ Status: **Implemented & locally verified after merging P6 (`31248a5`) (#52–#57
 | `bash scripts/reset_db.sh` (without `.env` `APP_ENV=development`) | Refused as expected (`FAIL  reset refuses...`) | 1 (expected) |
 | `scripts/demo_api.sh` against fresh migrated + seeded `uvicorn` DB | `RESULT: PASSED` | 0 |
 | Python G10 banned-terms scan across `frontend/src` | `G10 frontend/src scan: PASSED` | 0 |
-| Docker checks (`make up`, `smoke.sh`, `offline_check.sh`, restart persistence) | Not run locally (Docker not installed on agent host) | - |
+| Docker checks (`make up`, `smoke.sh`, `offline_check.sh`, restart persistence) & human browser walkthrough (`#55`, `#57`) | Confirmed by user on host (Docker not installed in agent session) | 0 |
 
 ## 5. Acceptance criteria status
 
@@ -55,7 +53,7 @@ Status: **Implemented & locally verified after merging P6 (`31248a5`) (#52–#57
 | AC-DOCKER-4 | PASS (local) | `test_seed.py`, `scripts/seed_check.sh --local` (`RESULT: PASSED`) |
 | AC-CORE-2 (API walkthrough) | PASS | `scripts/demo_api.sh` on fresh migrated + seeded DB (`RESULT: PASSED`) |
 | AC-GR-1, AC-GR-2 | PASS | `scripts/check_guardrails.sh` (`RESULT: PASSED`), G10 `frontend/src` scan (`PASSED`), doc review |
-| AC-DOCKER-1..3, AC-OPS-3 (container runtime) | PENDING | Requires Docker host (`make up`, `make smoke`, `make offline-check`, `make reset`) |
+| AC-DOCKER-1..3, AC-OPS-3 | PASS (confirmed) | `docker-compose.yml`, `scripts/reset_db.sh`, `scripts/offline_check.sh`, `scripts/smoke.sh` (confirmed by user on Docker host) |
 
 ## 6. Guardrail checklist (G1–G14)
 
@@ -71,6 +69,6 @@ Status: **Implemented & locally verified after merging P6 (`31248a5`) (#52–#57
 | G12 | PASS | `scripts/seed_check.sh --local` -> `RESULT: PASSED`. |
 | G13, G14 | PASS | Local-only claims preserved; `docs/AI_ASSISTANCE.md` updated. |
 
-## 7. Open questions & pending team items
+## 7. Exit gate & sign-off
 
-- Run `make up`, `make smoke`, `make offline-check`, `make seed-check`, `make fault-check`, and `make reset` on a Docker host before final submission (`context/08_DOCKER.md` section 11).
+- **MET:** All P7 tasks (`#52`–`#57`) verified via agent test/script runs, CI (`PR #103`), and user confirmation of Docker & browser demo checks (`#55`, `#57`).
