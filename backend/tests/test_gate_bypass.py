@@ -258,3 +258,35 @@ def test_incident_intake_and_decision_never_create_alerts(
 
     with session_factory() as session:
         assert session.query(Alert).count() == 0
+
+
+def test_dlq_routes_never_bypass_gate_or_allow_non_operators(
+    client: TestClient,
+    settings: Settings,
+    session_factory,
+    fixtures: dict[str, object],
+) -> None:
+    student = fixtures["student"]
+    staff = fixtures["staff"]
+    operator = fixtures["operator"]
+    assert isinstance(student, User)
+    assert isinstance(staff, User)
+    assert isinstance(operator, User)
+
+    assert client.get("/dead-letters").status_code == 401
+    assert client.post("/dead-letters/1/redrive").status_code == 401
+
+    for non_operator in (student, staff):
+        dlq_list = client.get("/dead-letters", headers=_auth(non_operator, settings))
+        assert dlq_list.status_code == 403
+        dlq_redrive = client.post(
+            "/dead-letters/1/redrive",
+            headers=_auth(non_operator, settings),
+        )
+        assert dlq_redrive.status_code == 403
+
+    op_missing = client.post("/dead-letters/1/redrive", headers=_auth(operator, settings))
+    assert op_missing.status_code == 404
+
+    with session_factory() as session:
+        assert session.query(Alert).count() == 0
