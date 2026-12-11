@@ -95,4 +95,42 @@ describe('RegisterAccount', () => {
       expect(screen.getByRole('status')).toHaveTextContent('Updated Demo Staff to operator.')
     })
   })
+
+  it('allows operator to update a student role to staff', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          id: 5,
+          name: 'Asha Student',
+          email: 'asha@campusguard.local',
+          role: 'staff',
+          zone_id: 1,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+
+    render(
+      <RegisterAccount
+        token="op-token"
+        user={{ id: 3, role: 'operator', zone_id: null }}
+        zones={[{ id: 1, name: 'Hostel A' }]}
+        users={[
+          {
+            id: 5,
+            name: 'Asha Student',
+            email: 'asha@campusguard.local',
+            role: 'student',
+            zone_id: 1,
+          },
+        ]}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Set as staff' }))
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Updated Asha Student to staff.')
+    })
+  })
 })

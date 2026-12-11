@@ -211,3 +211,79 @@ def test_student_cannot_create_or_list_users_and_staff_cannot_assign_roles(
         ).status_code
         == 403
     )
+
+
+def test_public_self_registration_defaults_to_student_and_operator_can_update_role(
+    client: TestClient,
+    settings: Settings,
+    session_factory,
+    seed_data: dict[str, int],
+) -> None:
+    zones_resp = client.get("/auth/zones")
+    assert zones_resp.status_code == 200
+    assert [z["id"] for z in zones_resp.json()] == [seed_data["zone_id"]]
+
+    # Cannot smuggle a role field on self-registration (G3 / ADR-010)
+    forged_role = client.post(
+        "/auth/register",
+        json={
+            "name": "Forged",
+            "email": "forged@example.test",
+            "password": "password123",
+            "zone_id": seed_data["zone_id"],
+            "role": "operator",
+        },
+    )
+    assert forged_role.status_code == 422
+
+    # Valid registration creates student and returns an active session token
+    registered = client.post(
+        "/auth/register",
+        json={
+            "name": "Frontpage Student",
+            "email": "frontpage@example.test",
+            "password": "password123",
+            "zone_id": seed_data["zone_id"],
+        },
+    )
+    assert registered.status_code == 201
+    body = registered.json()
+    assert body["user"]["role"] == "student"
+    assert body["user"]["zone_id"] == seed_data["zone_id"]
+    assert body["access_token"]
+
+    me = client.get("/me", headers={"Authorization": f"Bearer {body['access_token']}"})
+    assert me.status_code == 200
+    assert me.json()["role"] == "student"
+
+    # Duplicate email returns 409
+    duplicate = client.post(
+        "/auth/register",
+        json={
+            "name": "Frontpage Student",
+            "email": "frontpage@example.test",
+            "password": "password123",
+            "zone_id": seed_data["zone_id"],
+        },
+    )
+    assert duplicate.status_code == 409
+
+    # Operator can later change the student's role to staff or operator
+    op_headers = _headers(seed_data["operator_id"], UserRole.OPERATOR, None, settings)
+    promoted_staff = client.patch(
+        f"/users/{body['user']['id']}/role",
+        json={"role": "staff", "zone_id": seed_data["zone_id"]},
+        headers=op_headers,
+    )
+    assert promoted_staff.status_code == 200
+    assert promoted_staff.json()["role"] == "staff"
+
+    with session_factory() as session:
+        logs = list(
+            session.scalars(
+                select(AuditLog)
+                .where(AuditLog.action.in_(["user.self_register", "user.role_update"]))
+                .order_by(AuditLog.id.asc())
+            )
+        )
+        assert [row.action for row in logs] == ["user.self_register", "user.role_update"]

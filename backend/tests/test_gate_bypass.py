@@ -35,6 +35,7 @@ ALERT_OR_DELIVERY_WRITE_ROUTES: list[tuple[str, str]] = [
 
 KNOWN_NON_ALERT_WRITE_ROUTES: set[tuple[str, str]] = {
     ("POST", "/auth/login"),
+    ("POST", "/auth/register"),
     ("POST", "/users"),
     ("PATCH", "/users/{user_id}/role"),
     ("POST", "/incidents"),

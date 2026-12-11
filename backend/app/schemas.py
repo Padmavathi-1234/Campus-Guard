@@ -38,6 +38,15 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
 
 
+class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=120)
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=8, max_length=PASSWORD_MAX_LENGTH)
+    zone_id: int = Field(gt=0)
+
+
 class UserSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
