@@ -54,3 +54,31 @@ def test_production_with_empty_environment_secret_refuses(monkeypatch: pytest.Mo
 
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+@pytest.mark.parametrize("env", ["production", "test"])
+def test_fault_injection_refused_outside_development(env: str) -> None:
+    with pytest.raises(ValidationError) as excinfo:
+        _settings(
+            app_env=env,
+            jwt_secret="non-dev-secret",
+            fault_injection_enabled=True,
+        )
+
+    assert "FAULT_INJECTION_ENABLED" in str(excinfo.value)
+
+
+def test_fault_injection_allowed_in_development() -> None:
+    settings = _settings(app_env="development", fault_injection_enabled=True)
+
+    assert settings.fault_injection_enabled is True
+
+
+def test_delivery_retry_defaults_are_safe() -> None:
+    settings = _settings(app_env="test", jwt_secret="test-secret")
+
+    assert settings.delivery_max_attempts >= 1
+    assert settings.delivery_backoff_base_seconds > 0
+    assert settings.delivery_backoff_max_seconds >= settings.delivery_backoff_base_seconds
+    assert settings.retry_worker_enabled is False
+    assert settings.fault_injection_enabled is False

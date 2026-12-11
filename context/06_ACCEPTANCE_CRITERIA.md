@@ -111,3 +111,13 @@ The project is complete when:
 - the top task list in `11_TOP_TASK_LIST.md` is fully ticked,
 - `16_PROJECT_STATE.md` shows the final state summary, and
 - the demo script has been executed on a reset database with the result logged.
+
+## 14. Delivery retry and dead-letter queue (must, Revision 2 [DLQ])
+
+| ID | Criterion | Evidence | Phase |
+|---|---|---|---|
+| AC-DLQ-1 | A failed delivery is retried automatically with exponential backoff, up to `DELIVERY_MAX_ATTEMPTS`, and succeeds if a later attempt works. No duplicate Delivery rows are created. | test_delivery_retry.py | P4b, P7 |
+| AC-DLQ-2 | A delivery that exhausts its attempts becomes `DEAD`, exactly one DeadLetter is recorded with the final error and attempt count, and an audit row is written. | test_dead_letters.py | P4b, P7 |
+| AC-DLQ-3 | An operator can list open dead letters and redrive one; redrive is idempotent, is refused (409) for a resolved alert, is forbidden to student and staff roles (403), and is audited. | test_dead_letters.py | P4b, P7 |
+| AC-DLQ-4 | A delivery failure for one recipient does not block other recipients and does not roll back or hide the alert; the response summary shows delivered, retrying, dead and cancelled counts. Student and staff responses expose no delivery error text. | test_delivery_retry.py, test_responses.py | P4b, P5, P7 |
+| AC-DLQ-5 | The AWS documents describe the SQS delivery queue, redrive policy, DLQ, alarm and redrive path, labelled PROPOSED, with sources and dates for any price or limit, and map each MVP component to its AWS counterpart. | docs/aws/PROPOSED.md, mapping.md, cost-model.md | P8 |

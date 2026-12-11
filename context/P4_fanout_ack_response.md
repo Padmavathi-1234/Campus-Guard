@@ -33,4 +33,19 @@ Exit gate: AC-CORE-1 (end-to-end API test) green; all P4 tests green.
 - [ ] P4-T15 Phase report P4, AC status update, and tick AC-CORE-1 in 06 evidence.
 
 ## Phase tests to pass
-- test_alerts_flow.py, test_acks.py, test_responses.py, test_ports.py, test_end_to_end.py, test_audit.py, ackButton.test.jsx.
+- P4a: test_alerts_flow.py, test_acks.py, test_responses.py, test_ports.py, test_end_to_end.py, test_audit.py, ackButton.test.jsx.
+- P4b [DLQ]: test_delivery_retry.py, test_dead_letters.py, test_delivery_faults.py.
+
+## P4b [DLQ]: Delivery retry path and dead-letter queue
+
+Goal: failed deliveries are retried with exponential backoff, exhausted deliveries move to a dead-letter queue, and operators can inspect and redrive them without bypassing the human gate (ADR-019, AC-DLQ-1 to AC-DLQ-4). Complete P4a before starting P4b.
+
+- [ ] P4b-T01 Extend `Delivery` (status `PENDING|DELIVERED|FAILED|DEAD|CANCELLED`, `attempt_count`, `last_error`, `next_attempt_at`, `delivered_at`, unique `(alert_id, user_id, channel)`) and add `DeadLetter` model + Alembic migration.
+- [ ] P4b-T02 Update `NotificationPort.send` / `InAppNotifier` and dispatch inside alert creation: commit `PENDING` deliveries with the alert, mark success `DELIVERED` or failure `FAILED` with scheduled `next_attempt_at`; one recipient failure never blocks others or rolls back the alert.
+- [ ] P4b-T03 `services/retry.py`: `process_due_deliveries(now)` with exponential backoff (`DELIVERY_BACKOFF_BASE_SECONDS * 2**(attempt - 1)`, capped at `DELIVERY_BACKOFF_MAX_SECONDS`), batch cap, and background loop gated by `RETRY_WORKER_ENABLED`.
+- [ ] P4b-T04 `services/dead_letters.py`: exhaust after `DELIVERY_MAX_ATTEMPTS` -> `DEAD` + single `DeadLetter` row + system audit row; `redrive_dead_letter(operator, id)` (idempotent, 409 if alert resolved, audited); cancel `PENDING`/`FAILED` deliveries when an alert resolves (audited).
+- [ ] P4b-T05 Gate rule: `retry.py` and `dead_letters.py` never import incident or decision creation code; verify in `scripts/check_guardrails.sh` and `test_gate_bypass.py`.
+- [ ] P4b-T06 Routers (`routers/dead_letters.py`): `GET /dead-letters` (operator only, filter by alert/open/redriven) and `POST /dead-letters/{id}/redrive` (operator only). Update `services/responses.py` with `DELIVERED`, `FAILED`, `DEAD`, `CANCELLED` counts; never expose `last_error` to student/staff.
+- [ ] P4b-T07 Development-only `FAULT_INJECTION_ENABLED` hook (refused outside `APP_ENV=development`) and `FlakyNotifier` test double.
+- [ ] P4b-T08 Tests: `test_delivery_retry.py`, `test_dead_letters.py`, `test_delivery_faults.py`, `AC-RBAC-2` matrix update.
+- [ ] P4b-T09 Phase report P4 update, AC-DLQ-1 to AC-DLQ-4 status update, tag `p4-complete`.

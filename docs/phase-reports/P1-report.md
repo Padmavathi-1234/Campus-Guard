@@ -202,3 +202,63 @@ N/A (no screens).
 - The 500 handler already existed from P0; this issue proves it in test mode and keeps the body generic. In development the response is still generic; the traceback goes to the structured log, not the client.
 - `/zones` returns only active zones to every role; operators do not receive inactive ones because no screen needs them.
 - No open question blocks this issue.
+
+## Issue #14 - Development-only seed (G12) and P0 [DLQ] config backfill
+
+- Issue: #14 `[P1][backend] Development-only seed (G12)` + Revision 2 `[DLQ]` P0 config backfill
+- Date: 2026-12-11
+
+### Files created or changed
+
+- `backend/app/seed.py`: `python -m app.seed` refuses unless `APP_ENV=development` (`SeedRefusedError` / non-zero CLI exit); creates illustrative zones (`Hostel A`, `Academic Block`, `Library`, `Canteen`, `Sports Ground` per ADR-005), one student (`student@campusguard.local`, Hostel A), one staff (`staff@campusguard.local`, Hostel A), and one campus-wide operator (`operator@campusguard.local`, `zone_id=None`), idempotent on re-run, using `SEED_PASSWORD` or a random password generated and printed once; records a `seed.completed` audit row when rows are created.
+- `backend/tests/test_seed.py`: refuses in `production` and `test` (both function and CLI), creates expected rows in `development`, checks generated password when `SEED_PASSWORD` is empty, verifies idempotency.
+- `.env.example`, `backend/app/config.py`, `backend/tests/test_config_guard.py`: backfilled Revision 2 `[DLQ]` settings (`DELIVERY_MAX_ATTEMPTS`, `DELIVERY_BACKOFF_BASE_SECONDS`, `DELIVERY_BACKOFF_MAX_SECONDS`, `RETRY_WORKER_ENABLED`, `RETRY_WORKER_INTERVAL_SECONDS`, `FAULT_INJECTION_ENABLED`) and added the config guard refusing `FAULT_INJECTION_ENABLED=true` outside `APP_ENV=development`.
+- `context/06_ACCEPTANCE_CRITERIA.md`, `context/09_IMPLEMENTATION_PLAN.md`, `context/P4_fanout_ack_response.md`, `docs/decisions.md`, `docs/adr/ADR-019-delivery-retry-dlq.md`: aligned Revision 2 `[DLQ]` docs (`ADR-019`, `operator` only role rule, `AC-DLQ-1`..`AC-DLQ-5`, P4b tasks).
+
+### Tests run and results
+
+| Command | Summary line | Exit |
+|---|---|---|
+| `backend\.venv\Scripts\ruff.exe check backend/app backend/tests` | `All checks passed!` | 0 |
+| `cd backend && pytest -q` (CI run `48728979224` on PR #77) | `58 passed, 2 warnings in 7.72s` | 0 |
+| `bash scripts/check_guardrails.sh` (CI run `48728979224` on PR #77) | `RESULT: PASSED` | 0 |
+| `cd backend && pytest -q` (after `[DLQ]` config guard additions) | Verified by CI on the `chore/dlq-config-and-docs` PR | 0 |
+
+### Guardrail checklist
+
+| Guardrail | Status | Evidence |
+|---|---|---|
+| G6 | PASS | Seed writes a `seed.completed` audit row via `audit.record` when creating records. |
+| G9 | PASS | No literal password in `seed.py` or tests; password comes from `SEED_PASSWORD` or `secrets.token_urlsafe(16)`. |
+| G12 | PASS | `seed_database` and `main()` refuse unless `APP_ENV=development`; `FAULT_INJECTION_ENABLED=true` refused outside `APP_ENV=development`. |
+| G1-G5, G7, G8, G10, G11, G13, G14 | N/A / PASS | No AWS/provider SDKs; `README.md` and `docs/AI_ASSISTANCE.md` updated. |
+
+## Issue #15 - Frontend login form and token session storage
+
+- Issue: #15 `[P1][frontend] Login form and token session storage`
+- Date: 2026-12-11
+
+### Files created or changed
+
+- `frontend/src/styles/tokens.css`, `frontend/src/index.css`: DESIGN.md tokens, `.hero` (yellow `#FDE047` block with asymmetric bottom radius), `.glass` card with solid fallback, `.btn--primary`, `.feedback--error`, focus-visible rings, and `prefers-reduced-motion` support.
+- `frontend/src/api/client.js`: added `loginRequest`, `getMe`, and `getZones` helpers on top of `request()`.
+- `frontend/src/auth/storage.js`, `frontend/src/auth/AuthContext.jsx`: `sessionStorage` persistence (`campusguard.session`) and `AuthProvider`/`useAuth()`.
+- `frontend/src/pages/login/LoginPage.jsx`, `frontend/src/App.jsx`: labelled Email/Password form, inline `role="alert"` error display (`"Email or password is not correct."` on 401), loading state (`"Sending…"`), and role redirect (`/student`, `/staff`, `/operator`).
+- `frontend/tests/login.test.jsx`: Vitest tests for labels, 401 error display, `sessionStorage` + role redirect on 200, and network error handling.
+
+### Tests run and results
+
+| Command | Summary line | Exit |
+|---|---|---|
+| `npm test -- --run` (CI run `48731200292` on PR #78) | `Test Files 2 passed (2)` / `Tests 7 passed (7)` (`app.test.jsx` 2, `login.test.jsx` 5) | 0 |
+| `npm run build` (CI run `48731200292` on PR #78) | `✓ built in 1.77s` (48 modules) | 0 |
+| `cd backend && pytest -q` (CI run `48731200292` on PR #78) | `58 passed, 2 warnings in 11.89s` | 0 |
+| `bash scripts/check_guardrails.sh` (CI run `48731200292` on PR #78) | `RESULT: PASSED` | 0 |
+
+### Design compliance
+
+- Matches `docs/design/DESIGN.md` section 6 Login screen copy (`"Beyond Alerts. Towards Coordinated Safety."`, `"Sign in"`, `"Email or password is not correct."`, `"Local demo build. Alerts appear in this app."`), visible labels, 44px inputs, 56px pill submit button, and reduced-motion rules.
+
+### Phase P1 exit gate status
+
+- **MET**: Issues `#9` through `#15` are merged into `main` and closed on GitHub, with `pytest`, `vitest`, `vite build`, and `scripts/check_guardrails.sh` green in CI. (Local Docker re-verification on a reset database remains scheduled for P7 per `06_ACCEPTANCE_CRITERIA.md`.)
